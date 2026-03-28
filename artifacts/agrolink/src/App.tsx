@@ -47,7 +47,6 @@ function Router() {
       {/* Public routes — no auth required */}
       <Route path="/" component={Landing} />
       <Route path="/listings" component={Listings} />
-      <Route path="/listings/:id" component={ListingDetail} />
       <Route path="/users/:userId" component={PublicProfile} />
 
       {/* Auth-required routes */}
@@ -59,8 +58,10 @@ function Router() {
       <Route path="/onboarding/farmer" component={FarmerOnboarding} />
       <Route path="/onboarding/restaurant" component={RestaurantOnboarding} />
       <Route path="/verification" component={VerificationCenter} />
+      {/* specific listing routes MUST come before /:id wildcard */}
       <Route path="/listings/new" component={ListingCreationWizard} />
       <Route path="/listings/:id/edit" component={ListingCreationWizard} />
+      <Route path="/listings/:id" component={ListingDetail} />
       <Route path="/my-listings" component={MyListings} />
       <Route path="/contracts" component={Contracts} />
       <Route path="/contracts/:id" component={ContractDetail} />
