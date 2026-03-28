@@ -1,0 +1,397 @@
+import { useAuthGuard } from "@/hooks/use-auth-guard";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { PageTransition, Card, Button } from "@/components/ui/design-system";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { ListingCard } from "@/components/shared/ListingCard";
+import { ProfileCompletenessBar } from "@/components/shared/ProfileCompletenessWidget";
+import {
+  useGetVerificationStatus,
+  useGetMyListings,
+  useListListings,
+  useGetFarmerProfile,
+  useGetRestaurantProfile,
+  useGetDashboardStats,
+  useGetSavedItems,
+} from "@workspace/api-client-react";
+import { PlusCircle, Search, ShieldAlert, FileText, TrendingUp, MessageSquare, Package, CheckCircle, ShieldCheck, Star, ArrowUp, Minus, ArrowDown, Heart } from "lucide-react";
+import { Link } from "wouter";
+
+export default function Dashboard() {
+  const { userProfile, isLoading } = useAuthGuard(true);
+  const isFarmer = userProfile?.role === "farmer";
+  const isRestaurant = userProfile?.role === "restaurant";
+
+  const { data: farmerProfile } = useGetFarmerProfile({ query: { enabled: isFarmer } });
+  const { data: restaurantProfile } = useGetRestaurantProfile({ query: { enabled: isRestaurant } });
+  const { data: stats } = useGetDashboardStats({ query: { enabled: !!userProfile, refetchInterval: 30000 } });
+
+  const completenessScore = isFarmer
+    ? (farmerProfile?.completenessScore ?? 0)
+    : (restaurantProfile?.completenessScore ?? 0);
+
+  const onboardingHref = isFarmer ? "/onboarding/farmer" : "/onboarding/restaurant";
+  const hasProfile = isFarmer ? !!farmerProfile : !!restaurantProfile;
+
+  if (isLoading || !userProfile) {
+    return (
+      <AppLayout>
+        <div className="animate-pulse space-y-8">
+          <div className="h-32 bg-muted rounded-2xl" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[1, 2, 3].map(i => <div key={i} className="h-40 bg-muted rounded-2xl" />)}
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  return (
+    <AppLayout>
+      <PageTransition>
+        <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="flex-1">
+            <h1 className="text-3xl font-bold mb-2">
+              გამარჯობა, {userProfile.firstName || "მომხმარებელო"} 👋
+            </h1>
+            <p className="text-muted-foreground mb-3">
+              {isFarmer
+                ? "აქ არის თქვენი ფერმის მართვის პანელი"
+                : "მოძებნეთ და მართეთ თქვენი მომწოდებლები"}
+            </p>
+            {(farmerProfile || restaurantProfile) && (
+              <div className="max-w-xs">
+                <p className="text-xs text-muted-foreground mb-1">პროფილის სისრულე</p>
+                <ProfileCompletenessBar score={completenessScore} />
+              </div>
+            )}
+          </div>
+          <div className="flex gap-2 shrink-0 flex-wrap">
+            {!hasProfile && (
+              <Link href={onboardingHref}>
+                <Button variant="outline" className="shrink-0">
+                  <PlusCircle className="mr-2 w-4 h-4" /> პროფილის შევსება
+                </Button>
+              </Link>
+            )}
+            {isFarmer && (
+              <>
+                <Link href="/my-listings">
+                  <Button variant="outline" className="shrink-0"><Package className="mr-2 w-4 h-4" /> ჩემი განცხ.</Button>
+                </Link>
+                <Link href="/listings/new">
+                  <Button className="shrink-0"><PlusCircle className="mr-2 w-5 h-5" /> ახალი განცხ.</Button>
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+
+        {isFarmer ? <FarmerDashboard stats={stats} /> : <RestaurantDashboard stats={stats} />}
+      </PageTransition>
+    </AppLayout>
+  );
+}
+
+type StatsType = {
+  conversationCount?: number;
+  unreadMessageCount?: number;
+  pendingContractCount?: number;
+  listingCount?: number;
+  publishedListingCount?: number;
+  draftListingCount?: number;
+  savedListingCount?: number;
+  savedSuppliersCount?: number;
+  listingInquiryCount?: number;
+  savedByCount?: number;
+  verificationStatus?: string;
+} | undefined;
+
+function StatCard({ label, value, icon, href, color = "primary", badge }: {
+  label: string;
+  value: number | string;
+  icon: React.ReactNode;
+  href?: string;
+  color?: "primary" | "blue" | "purple" | "amber" | "emerald";
+  badge?: React.ReactNode;
+}) {
+  const colorClasses = {
+    primary: "bg-primary/10 text-primary",
+    blue: "bg-blue-500/10 text-blue-600",
+    purple: "bg-purple-500/10 text-purple-600",
+    amber: "bg-amber-500/10 text-amber-600",
+    emerald: "bg-emerald-500/10 text-emerald-600",
+  };
+  const content = (
+    <Card className="p-6 hover:border-primary/40 transition-colors cursor-default">
+      <div className="flex justify-between items-start mb-4">
+        <div className={`p-3 rounded-xl ${colorClasses[color]}`}>{icon}</div>
+        {badge}
+      </div>
+      <p className="text-3xl font-bold mb-1">{value}</p>
+      <p className="text-muted-foreground font-medium text-sm">{label}</p>
+    </Card>
+  );
+  if (href) return <Link href={href} className="block">{content}</Link>;
+  return content;
+}
+
+const TRUST_SCORE: Record<string, number> = {
+  not_started: 0, pending: 33, retry_required: 20, failed: 0, under_review: 67, verified: 100,
+};
+
+function TrustScoreRing({ status }: { status: string }) {
+  const score = TRUST_SCORE[status] ?? 0;
+  const r = 36;
+  const circ = 2 * Math.PI * r;
+  const dash = (score / 100) * circ;
+  const color = score === 100 ? "#10b981" : score >= 60 ? "#f59e0b" : "#94a3b8";
+  return (
+    <div className="relative w-24 h-24 shrink-0">
+      <svg width="96" height="96" viewBox="0 0 96 96" className="-rotate-90">
+        <circle cx="48" cy="48" r={r} fill="none" stroke="#e2e8f0" strokeWidth="8" />
+        <circle
+          cx="48" cy="48" r={r} fill="none"
+          stroke={color} strokeWidth="8"
+          strokeDasharray={`${dash} ${circ}`}
+          strokeLinecap="round"
+          style={{ transition: "stroke-dasharray 0.6s ease" }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-xl font-black leading-none">{score}</span>
+        <span className="text-[9px] text-muted-foreground font-medium">ქულა</span>
+      </div>
+    </div>
+  );
+}
+
+function FarmerDashboard({ stats }: { stats: StatsType }) {
+  const { data: verifStatus } = useGetVerificationStatus();
+  const { data: listings } = useGetMyListings();
+  const vs = verifStatus?.status || "not_started";
+
+  return (
+    <div className="space-y-8">
+      {vs !== "verified" && (
+        <Card className="bg-amber-50 border-amber-200 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="p-2 bg-amber-100 rounded-full text-amber-600 shrink-0 mt-1">
+              <ShieldAlert className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-amber-900 mb-1">გაიარეთ ვერიფიკაცია</h3>
+              <p className="text-amber-800 text-sm">
+                თქვენი პროფილი არ არის ვერიფიცირებული. მყიდველების ნდობის მოსაპოვებლად ატვირთეთ პირადობის დამადასტურებელი საბუთი.
+              </p>
+            </div>
+          </div>
+          <Link href="/verification">
+            <Button variant="outline" className="border-amber-300 text-amber-800 hover:bg-amber-100 shrink-0">
+              დაწყება
+            </Button>
+          </Link>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+        <StatCard
+          label="გამოქვეყნებული"
+          value={stats?.publishedListingCount ?? 0}
+          icon={<FileText className="w-6 h-6" />}
+          href="/my-listings"
+          badge={<StatusBadge status={vs} />}
+        />
+        <StatCard
+          label="მონახაზი"
+          value={stats?.draftListingCount ?? 0}
+          icon={<FileText className="w-6 h-6" />}
+          href="/my-listings"
+          color="purple"
+        />
+        <StatCard
+          label="შეკითხვები"
+          value={stats?.listingInquiryCount ?? 0}
+          icon={<MessageSquare className="w-6 h-6" />}
+          href="/messages"
+          color="emerald"
+        />
+        <StatCard
+          label="შენახული მყიდველების მიერ"
+          value={stats?.savedByCount ?? 0}
+          icon={<Heart className="w-6 h-6" />}
+          color="amber"
+        />
+        <StatCard
+          label="შეტყობინება"
+          value={stats?.unreadMessageCount ?? 0}
+          icon={<MessageSquare className="w-6 h-6" />}
+          href="/messages"
+          color="blue"
+          badge={stats?.unreadMessageCount ? (
+            <span className="w-5 h-5 rounded-full bg-destructive text-destructive-foreground text-xs flex items-center justify-center font-bold">
+              {stats.unreadMessageCount}
+            </span>
+          ) : undefined}
+        />
+        <StatCard
+          label="მომლოდინე კონტრაქტი"
+          value={stats?.pendingContractCount ?? 0}
+          icon={<FileText className="w-6 h-6" />}
+          href="/contracts"
+          color="amber"
+        />
+      </div>
+
+      {/* Trust Score Card */}
+      <Card className="p-6 flex flex-col sm:flex-row items-center gap-6">
+        <TrustScoreRing status={vs} />
+        <div className="flex-1 text-center sm:text-left">
+          <div className="flex items-center gap-2 mb-1 justify-center sm:justify-start">
+            {vs === "verified"
+              ? <ShieldCheck className="w-5 h-5 text-emerald-600" />
+              : <Star className="w-5 h-5 text-amber-500" />
+            }
+            <h3 className="font-bold text-lg">
+              {vs === "verified" ? "ნდობის ქულა: 100" : `ნდობის ქულა: ${TRUST_SCORE[vs] ?? 0}`}
+            </h3>
+          </div>
+          <p className="text-sm text-muted-foreground mb-4">
+            {vs === "verified"
+              ? "თქვენი პროფილი სრულად ვერიფიცირებულია. მყიდველები უფრო სწრაფად გეკონტაქტებიან."
+              : vs === "under_review"
+              ? "ვერიფიკაცია განხილვის პროცესშია. სულ მალე სრულ ქულას მიიღებთ."
+              : vs === "pending"
+              ? "საბუთები წარდგენილია. ვერიფიკაციის დასრულების შემდეგ ქულა გაიზრდება."
+              : "ვერიფიკაციის გავლა გაზრდის თქვენს ნდობის ქულას და მეტ მყიდველს მოიზიდავთ."}
+          </p>
+          {vs === "verified" ? (
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-medium">
+              <CheckCircle className="w-4 h-4" /> ვერიფიცირებული ფერმერი
+            </div>
+          ) : (
+            <Link href="/verification">
+              <Button size="sm">ქულის გაზრდა</Button>
+            </Link>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+const MARKET_INSIGHTS = [
+  { product: "პომიდორი", unit: "კგ", low: 1.5, high: 2.8, trend: "up" as const },
+  { product: "კარტოფილი", unit: "კგ", low: 0.8, high: 1.4, trend: "stable" as const },
+  { product: "კიტრი", unit: "კგ", low: 1.2, high: 2.0, trend: "down" as const },
+  { product: "ვაშლი", unit: "კგ", low: 2.0, high: 3.5, trend: "up" as const },
+];
+
+const TrendIcon = ({ trend }: { trend: "up" | "down" | "stable" }) =>
+  trend === "up" ? <ArrowUp className="w-3.5 h-3.5 text-emerald-600" />
+  : trend === "down" ? <ArrowDown className="w-3.5 h-3.5 text-red-500" />
+  : <Minus className="w-3.5 h-3.5 text-muted-foreground" />;
+
+function RestaurantDashboard({ stats }: { stats: StatsType }) {
+  const { data: recommendations, isLoading } = useListListings({ limit: 4 });
+  const { data: savedItems } = useGetSavedItems();
+  const savedListingIds = new Set((savedItems?.savedListings ?? []).map(s => s.listingId));
+
+  return (
+    <div className="space-y-10">
+      {/* Stats row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="ჩატი"
+          value={stats?.conversationCount ?? 0}
+          icon={<MessageSquare className="w-6 h-6" />}
+          href="/messages"
+          color="blue"
+          badge={stats?.unreadMessageCount ? (
+            <span className="w-5 h-5 rounded-full bg-destructive text-destructive-foreground text-xs flex items-center justify-center font-bold">
+              {stats.unreadMessageCount}
+            </span>
+          ) : undefined}
+        />
+        <StatCard
+          label="კონტრაქტი"
+          value={stats?.pendingContractCount ?? 0}
+          icon={<FileText className="w-6 h-6" />}
+          href="/contracts"
+          color="amber"
+        />
+        <StatCard
+          label="შენახული მომ."
+          value={stats?.savedSuppliersCount ?? stats?.savedListingCount ?? 0}
+          icon={<TrendingUp className="w-6 h-6" />}
+          href="/listings"
+          color="purple"
+        />
+        <StatCard
+          label="ყველა პროდ."
+          value={recommendations?.total ?? 0}
+          icon={<Search className="w-6 h-6" />}
+          href="/listings"
+          color="emerald"
+        />
+      </div>
+
+      {/* Market Insight Snippet */}
+      <Card className="p-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-primary" />
+            <h3 className="font-bold text-base">ბაზრის ფასები (დღეს)</h3>
+          </div>
+          <span className="text-xs text-muted-foreground">სავარაუდო ფასები ₾-ში</span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {MARKET_INSIGHTS.map(({ product, unit, low, high, trend }) => (
+            <div key={product} className="rounded-xl border border-border/60 p-3 bg-muted/20">
+              <p className="font-semibold text-sm mb-1">{product}</p>
+              <p className="text-xs text-muted-foreground mb-2">{low.toFixed(1)} – {high.toFixed(1)} ₾/{unit}</p>
+              <div className="flex items-center gap-1">
+                <TrendIcon trend={trend} />
+                <span className={`text-[10px] font-medium ${trend === "up" ? "text-emerald-600" : trend === "down" ? "text-red-500" : "text-muted-foreground"}`}>
+                  {trend === "up" ? "მოთხოვნა ↑" : trend === "down" ? "მოთხოვნა ↓" : "სტაბილური"}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* Quick Search */}
+      <Card className="p-6 md:p-10 bg-gradient-to-br from-primary/5 to-transparent border-primary/10">
+        <h2 className="text-2xl font-bold mb-4">რას ეძებთ დღეს?</h2>
+        <Link href="/listings" className="block">
+          <div className="bg-background border-2 border-input rounded-xl p-4 flex items-center gap-3 text-muted-foreground hover:border-primary/50 transition-colors cursor-pointer shadow-sm">
+            <Search className="w-5 h-5" />
+            <span>მოძებნეთ პროდუქტები, მაგ: პომიდორი, ყველი...</span>
+          </div>
+        </Link>
+      </Card>
+
+      {/* Recommended Listings */}
+      <div>
+        <div className="flex justify-between items-end mb-6">
+          <h2 className="text-xl font-bold">რეკომენდირებული პროდუქტები</h2>
+          <Link href="/listings" className="text-primary font-semibold hover:underline">ყველას ნახვა</Link>
+        </div>
+
+        {isLoading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[1, 2, 3, 4].map(i => <div key={i} className="h-72 bg-muted animate-pulse rounded-2xl" />)}
+          </div>
+        ) : recommendations?.listings.length ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {recommendations.listings.map(listing => (
+              <ListingCard key={listing.id} listing={listing} savedListingIds={savedListingIds} />
+            ))}
+          </div>
+        ) : (
+          <Card className="p-12 text-center text-muted-foreground">ჯერჯერობით პროდუქტები არ მოიძებნა.</Card>
+        )}
+      </div>
+    </div>
+  );
+}

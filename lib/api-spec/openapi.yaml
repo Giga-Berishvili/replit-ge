@@ -1,15 +1,42 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AgroLink Georgia API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: Auth
+    description: Browser and mobile authentication endpoints.
+  - name: Users
+    description: User management
+  - name: FarmerProfiles
+    description: Farmer profile operations
+  - name: RestaurantProfiles
+    description: Restaurant profile operations
+  - name: Listings
+    description: Listing management
+  - name: Categories
+    description: Product categories and products
+  - name: Regions
+    description: Georgian regions and municipalities
+  - name: Conversations
+    description: Chat conversations
+  - name: Messages
+    description: Chat messages
+  - name: Contracts
+    description: Contract assistant workflow
+  - name: Reviews
+    description: Ratings and reviews
+  - name: Notifications
+    description: In-app notifications
+  - name: MarketPrices
+    description: Market reference prices
+  - name: Verification
+    description: KYC verification
 paths:
   /healthz:
     get:
@@ -24,7 +51,1058 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/user:
+    get:
+      tags: [Auth]
+      operationId: getCurrentAuthUser
+      summary: Get the currently authenticated user
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '200':
+          description: Auth status resolved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUserEnvelope'
+
+  /login:
+    get:
+      tags: [Auth]
+      operationId: beginBrowserLogin
+      summary: Start the browser OIDC login flow
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to the OIDC authorization endpoint.
+
+  /callback:
+    get:
+      tags: [Auth]
+      operationId: handleBrowserLoginCallback
+      summary: Complete the browser OIDC login flow
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: iss
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect on success or failure.
+
+  /logout:
+    get:
+      tags: [Auth]
+      operationId: logoutBrowserSession
+      summary: Clear the session and begin OIDC logout
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '302':
+          description: Redirect to the OIDC provider logout URL.
+
+  /mobile-auth/token-exchange:
+    post:
+      tags: [Auth]
+      operationId: exchangeMobileAuthorizationCode
+      summary: Exchange a mobile OIDC code for a session token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MobileTokenExchangeRequest'
+      responses:
+        '200':
+          description: Session created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MobileTokenExchangeSuccess'
+        '400':
+          description: Missing or invalid required fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Token exchange failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /mobile-auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutMobileSession
+      summary: Delete a mobile session token
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Logout processed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutSuccess'
+
+  /users/me:
+    get:
+      tags: [Users]
+      operationId: getCurrentUser
+      summary: Get current user profile with role info
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /users/me/role:
+    put:
+      tags: [Users]
+      operationId: setUserRole
+      summary: Set the user's role (farmer or restaurant)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetRoleRequest'
+      responses:
+        '200':
+          description: Role updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          description: Invalid role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /profiles/farmer:
+    get:
+      tags: [FarmerProfiles]
+      operationId: getFarmerProfile
+      summary: Get my farmer profile
+      responses:
+        '200':
+          description: Farmer profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FarmerProfile'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      tags: [FarmerProfiles]
+      operationId: upsertFarmerProfile
+      summary: Create or update my farmer profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertFarmerProfileRequest'
+      responses:
+        '200':
+          description: Profile saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FarmerProfile'
+
+  /profiles/farmer/{userId}:
+    get:
+      tags: [FarmerProfiles]
+      operationId: getFarmerProfileById
+      summary: Get a farmer's public profile
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Farmer profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FarmerProfile'
+
+  /profiles/restaurant:
+    get:
+      tags: [RestaurantProfiles]
+      operationId: getRestaurantProfile
+      summary: Get my restaurant profile
+      responses:
+        '200':
+          description: Restaurant profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RestaurantProfile'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      tags: [RestaurantProfiles]
+      operationId: upsertRestaurantProfile
+      summary: Create or update my restaurant profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertRestaurantProfileRequest'
+      responses:
+        '200':
+          description: Profile saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RestaurantProfile'
+
+  /regions:
+    get:
+      tags: [Regions]
+      operationId: listRegions
+      summary: List all Georgian regions
+      responses:
+        '200':
+          description: List of regions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegionList'
+
+  /regions/{regionId}/municipalities:
+    get:
+      tags: [Regions]
+      operationId: listMunicipalities
+      summary: List municipalities for a region
+      parameters:
+        - name: regionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of municipalities
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MunicipalityList'
+
+  /categories:
+    get:
+      tags: [Categories]
+      operationId: listCategories
+      summary: List product categories
+      responses:
+        '200':
+          description: Categories with products
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryList'
+
+  /categories/{categoryId}/products:
+    get:
+      tags: [Categories]
+      operationId: listProductsByCategory
+      summary: List products for a category
+      parameters:
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Products in category
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductList'
+
+  /listings:
+    get:
+      tags: [Listings]
+      operationId: listListings
+      summary: Browse published listings with filters
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+        - name: regionId
+          in: query
+          schema:
+            type: string
+        - name: verifiedOnly
+          in: query
+          schema:
+            type: boolean
+        - name: deliveryAvailable
+          in: query
+          schema:
+            type: boolean
+        - name: recurringSupply
+          in: query
+          schema:
+            type: boolean
+        - name: minPrice
+          in: query
+          schema:
+            type: number
+        - name: maxPrice
+          in: query
+          schema:
+            type: number
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, price_asc, price_desc, best_rated, verified_only]
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Paginated listings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingPage'
+    post:
+      tags: [Listings]
+      operationId: createListing
+      summary: Create a new listing (farmer only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateListingRequest'
+      responses:
+        '201':
+          description: Listing created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingDetail'
+
+  /listings/mine:
+    get:
+      tags: [Listings]
+      operationId: getMyListings
+      summary: Get my listings (farmer)
+      responses:
+        '200':
+          description: My listings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingPage'
+
+  /listings/{listingId}:
+    get:
+      tags: [Listings]
+      operationId: getListingById
+      summary: Get listing detail
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Listing detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingDetail'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    put:
+      tags: [Listings]
+      operationId: updateListing
+      summary: Update a listing
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateListingRequest'
+      responses:
+        '200':
+          description: Updated listing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingDetail'
+
+  /listings/{listingId}/publish:
+    post:
+      tags: [Listings]
+      operationId: publishListing
+      summary: Submit listing for review / publish
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Listing status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingDetail'
+
+  /listings/{listingId}/draft:
+    patch:
+      tags: [Listings]
+      operationId: updateListingDraft
+      summary: Autosave partial listing fields (draft wizard step)
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateListingDraftBody'
+      responses:
+        '200':
+          description: Draft updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateListingDraftResponse'
+
+  /listings/{listingId}/images:
+    post:
+      tags: [Listings]
+      operationId: addListingImage
+      summary: Add image URL to listing
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  minLength: 1
+                sortOrder:
+                  type: integer
+      responses:
+        '201':
+          description: Image added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  listingId:
+                    type: string
+                  url:
+                    type: string
+                  sortOrder:
+                    type: integer
+
+  /listings/{listingId}/documents:
+    post:
+      tags: [Listings]
+      operationId: addListingDocument
+      summary: Add document URL to listing
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url, fileName, documentType]
+              properties:
+                url:
+                  type: string
+                  minLength: 1
+                fileName:
+                  type: string
+                documentType:
+                  type: string
+                  enum: [license, lab_result, veterinary_cert, food_safety_cert, analysis_report, other]
+      responses:
+        '201':
+          description: Document added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  listingId:
+                    type: string
+                  url:
+                    type: string
+                  fileName:
+                    type: string
+                  documentType:
+                    type: string
+
+  /listings/{listingId}/archive:
+    post:
+      tags: [Listings]
+      operationId: archiveListing
+      summary: Archive a listing (farmer)
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Listing archived
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  status:
+                    type: string
+                    enum: [archived]
+
+  /listings/{listingId}/approve:
+    post:
+      tags: [Listings]
+      operationId: approveListing
+      summary: Approve a pending_review listing (admin)
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Listing approved and published
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  status:
+                    type: string
+                    enum: [published]
+
+  /listings/{listingId}/save:
+    post:
+      tags: [Listings]
+      operationId: saveListing
+      summary: Save a listing (restaurant)
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+    delete:
+      tags: [Listings]
+      operationId: unsaveListing
+      summary: Remove a saved listing
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /storage/uploads/request-url:
+    post:
+      tags: [Storage]
+      operationId: requestUploadUrl
+      summary: Request a presigned URL for file upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestUploadUrlBody'
+      responses:
+        '200':
+          description: Presigned upload URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestUploadUrlResponse'
+
+  /conversations:
+    get:
+      tags: [Conversations]
+      operationId: listConversations
+      summary: List my conversations
+      responses:
+        '200':
+          description: My conversations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationList'
+    post:
+      tags: [Conversations]
+      operationId: startConversation
+      summary: Start a conversation about a listing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartConversationRequest'
+      responses:
+        '201':
+          description: Conversation created or existing returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+
+  /conversations/{conversationId}:
+    get:
+      tags: [Conversations]
+      operationId: getConversation
+      summary: Get conversation detail with messages
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Conversation detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+
+  /conversations/{conversationId}/messages:
+    get:
+      tags: [Messages]
+      operationId: getMessages
+      summary: Get messages for a conversation
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: before
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Messages
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageList'
+    post:
+      tags: [Messages]
+      operationId: sendMessage
+      summary: Send a message
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '201':
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageItem'
+
+  /contracts:
+    get:
+      tags: [Contracts]
+      operationId: listContracts
+      summary: List my contracts
+      responses:
+        '200':
+          description: Contracts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractList'
+    post:
+      tags: [Contracts]
+      operationId: createContract
+      summary: Create a contract draft from natural language
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContractRequest'
+      responses:
+        '201':
+          description: Contract draft created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractDetail'
+
+  /contracts/{contractId}:
+    get:
+      tags: [Contracts]
+      operationId: getContract
+      summary: Get contract detail
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Contract
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractDetail'
+
+  /contracts/{contractId}/action:
+    post:
+      tags: [Contracts]
+      operationId: contractAction
+      summary: Farmer accepts, rejects, or requests revision
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractActionRequest'
+      responses:
+        '200':
+          description: Action processed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractDetail'
+
+  /contracts/{contractId}/revise:
+    post:
+      tags: [Contracts]
+      operationId: reviseContract
+      summary: Buyer revises contract in-place when farmer requested revision
+      parameters:
+        - name: contractId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviseContractRequest'
+      responses:
+        '200':
+          description: Contract updated and re-sent to farmer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractDetail'
+        '409':
+          description: Contract is not in revision_requested status
+
+  /dashboard/stats:
+    get:
+      tags: [Auth]
+      operationId: getDashboardStats
+      summary: Get current user dashboard statistics
+      responses:
+        '200':
+          description: Dashboard statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardStats'
+
+  /reviews:
+    post:
+      tags: [Reviews]
+      operationId: createReview
+      summary: Submit a review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReviewRequest'
+      responses:
+        '201':
+          description: Review created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewItem'
+
+  /reviews/user/{userId}:
+    get:
+      tags: [Reviews]
+      operationId: getUserReviews
+      summary: Get reviews for a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Reviews
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewList'
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      operationId: listNotifications
+      summary: Get my notifications
+      responses:
+        '200':
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+
+  /notifications/{notificationId}/read:
+    post:
+      tags: [Notifications]
+      operationId: markNotificationRead
+      summary: Mark a notification as read
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Marked read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /market-prices:
+    get:
+      tags: [MarketPrices]
+      operationId: getMarketPrices
+      summary: Get market reference prices
+      parameters:
+        - name: productId
+          in: query
+          schema:
+            type: string
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+        - name: regionId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Market prices
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketPriceList'
+
+  /verification/status:
+    get:
+      tags: [Verification]
+      operationId: getVerificationStatus
+      summary: Get my verification status
+      responses:
+        '200':
+          description: Verification status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationStatus'
+
+  /verification/submit:
+    post:
+      tags: [Verification]
+      operationId: submitVerification
+      summary: Submit verification documents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitVerificationRequest'
+      responses:
+        '200':
+          description: Submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationStatus'
+
 components:
+  parameters:
+    AuthorizationSessionHeader:
+      name: Authorization
+      in: header
+      required: false
+      description: Opaque session token — `Bearer <sid>`.
+      schema:
+        type: string
+    SessionCookie:
+      name: sid
+      in: cookie
+      required: false
+      description: Browser session cookie.
+      schema:
+        type: string
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +1112,1037 @@ components:
       required:
         - status
 
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl]
+      properties:
+        id:
+          type: string
+        email:
+          type: [string, 'null']
+          format: email
+        firstName:
+          type: [string, 'null']
+        lastName:
+          type: [string, 'null']
+        profileImageUrl:
+          type: [string, 'null']
+
+    AuthUserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: '#/components/schemas/AuthUser'
+            - type: 'null'
+
+    MobileTokenExchangeRequest:
+      type: object
+      required: [code, code_verifier, redirect_uri, state]
+      properties:
+        code:
+          type: string
+          minLength: 1
+        code_verifier:
+          type: string
+          minLength: 1
+        redirect_uri:
+          type: string
+          minLength: 1
+          format: uri
+        state:
+          type: string
+          minLength: 1
+        nonce:
+          type: string
+          minLength: 1
+
+    MobileTokenExchangeSuccess:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+
+    LogoutSuccess:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+          const: true
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    SuccessResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+
+    UserProfile:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl, role, onboardingCompleted]
+      properties:
+        id:
+          type: string
+        email:
+          type: [string, 'null']
+        firstName:
+          type: [string, 'null']
+        lastName:
+          type: [string, 'null']
+        profileImageUrl:
+          type: [string, 'null']
+        role:
+          type: [string, 'null']
+          enum: [farmer, restaurant, admin, null]
+        onboardingCompleted:
+          type: [string, 'null']
+
+    SetRoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [farmer, restaurant]
+
+    FarmerProfile:
+      type: object
+      required: [userId]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        farmName:
+          type: [string, 'null']
+        bio:
+          type: [string, 'null']
+        phone:
+          type: [string, 'null']
+        address:
+          type: [string, 'null']
+        regionId:
+          type: [string, 'null']
+        municipalityId:
+          type: [string, 'null']
+        village:
+          type: [string, 'null']
+        agricultureTypes:
+          type: array
+          items:
+            type: string
+        productTypes:
+          type: array
+          items:
+            type: string
+        profileImageUrl:
+          type: [string, 'null']
+        completenessScore:
+          type: integer
+
+    UpsertFarmerProfileRequest:
+      type: object
+      properties:
+        farmName:
+          type: string
+        bio:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        regionId:
+          type: string
+        municipalityId:
+          type: string
+        village:
+          type: string
+        agricultureTypes:
+          type: array
+          items:
+            type: string
+        productTypes:
+          type: array
+          items:
+            type: string
+        profileImageUrl:
+          type: string
+
+    RestaurantProfile:
+      type: object
+      required: [userId, companyName]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        companyName:
+          type: string
+        legalName:
+          type: [string, 'null']
+        identificationCode:
+          type: [string, 'null']
+        phone:
+          type: [string, 'null']
+        businessTypes:
+          type: array
+          items:
+            type: string
+        businessSize:
+          type: [string, 'null']
+        branchCount:
+          type: integer
+        primaryRegionId:
+          type: [string, 'null']
+        preferredDeliveryRegions:
+          type: array
+          items:
+            type: string
+        logoUrl:
+          type: [string, 'null']
+        preferredCategories:
+          type: array
+          items:
+            type: string
+        completenessScore:
+          type: integer
+
+    UpsertRestaurantProfileRequest:
+      type: object
+      required: [companyName]
+      properties:
+        companyName:
+          type: string
+        legalName:
+          type: string
+        identificationCode:
+          type: string
+        phone:
+          type: string
+        businessTypes:
+          type: array
+          items:
+            type: string
+        businessSize:
+          type: string
+        branchCount:
+          type: integer
+        primaryRegionId:
+          type: string
+        preferredDeliveryRegions:
+          type: array
+          items:
+            type: string
+        logoUrl:
+          type: string
+        preferredCategories:
+          type: array
+          items:
+            type: string
+
+    Region:
+      type: object
+      required: [id, name, nameKa]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        nameKa:
+          type: string
+        sortOrder:
+          type: integer
+
+    RegionList:
+      type: object
+      required: [regions]
+      properties:
+        regions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Region'
+
+    Municipality:
+      type: object
+      required: [id, regionId, name, nameKa]
+      properties:
+        id:
+          type: string
+        regionId:
+          type: string
+        name:
+          type: string
+        nameKa:
+          type: string
+
+    MunicipalityList:
+      type: object
+      required: [municipalities]
+      properties:
+        municipalities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Municipality'
+
+    ProductCategory:
+      type: object
+      required: [id, name, nameKa]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        nameKa:
+          type: string
+        icon:
+          type: [string, 'null']
+
+    CategoryList:
+      type: object
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductCategory'
+
+    ProductItem:
+      type: object
+      required: [id, categoryId, name, nameKa]
+      properties:
+        id:
+          type: string
+        categoryId:
+          type: string
+        name:
+          type: string
+        nameKa:
+          type: string
+
+    ProductList:
+      type: object
+      required: [products]
+      properties:
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductItem'
+
+    ListingSummary:
+      type: object
+      required: [id, productName, farmerId, status, createdAt]
+      properties:
+        id:
+          type: string
+        productName:
+          type: string
+        variety:
+          type: [string, 'null']
+        farmerId:
+          type: string
+        farmerName:
+          type: [string, 'null']
+        farmName:
+          type: [string, 'null']
+        farmerVerified:
+          type: boolean
+        categoryId:
+          type: string
+        regionId:
+          type: [string, 'null']
+        regionName:
+          type: [string, 'null']
+        pricePerUnit:
+          type: [string, 'null']
+        unitType:
+          type: [string, 'null']
+        deliveryType:
+          type: string
+        supplyFrequency:
+          type: [string, 'null']
+        status:
+          type: string
+        thumbnailUrl:
+          type: [string, 'null']
+        averageRating:
+          type: [number, 'null']
+        reviewCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    ListingDetail:
+      type: object
+      required: [id, productName, farmerId, status, createdAt]
+      properties:
+        id:
+          type: string
+        productName:
+          type: string
+        variety:
+          type: [string, 'null']
+        description:
+          type: [string, 'null']
+        farmerId:
+          type: string
+        farmerName:
+          type: [string, 'null']
+        farmName:
+          type: [string, 'null']
+        farmerVerified:
+          type: boolean
+        farmerProfileImageUrl:
+          type: [string, 'null']
+        categoryId:
+          type: string
+        productId:
+          type: [string, 'null']
+        regionId:
+          type: [string, 'null']
+        regionName:
+          type: [string, 'null']
+        municipality:
+          type: [string, 'null']
+        pricePerUnit:
+          type: [string, 'null']
+        unitType:
+          type: [string, 'null']
+        minOrderQty:
+          type: [string, 'null']
+        availableStock:
+          type: [string, 'null']
+        priceNegotiable:
+          type: boolean
+        deliveryType:
+          type: string
+        deliveryRegions:
+          type: array
+          items:
+            type: string
+        supplyFrequency:
+          type: [string, 'null']
+        supplyQtyPerPeriod:
+          type: [string, 'null']
+        supplyNotes:
+          type: [string, 'null']
+        productionType:
+          type: [string, 'null']
+        feedType:
+          type: [string, 'null']
+        productionNotes:
+          type: [string, 'null']
+        status:
+          type: string
+        images:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              url:
+                type: string
+              sortOrder:
+                type: integer
+        documents:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              url:
+                type: string
+              fileName:
+                type: string
+              documentType:
+                type: string
+        averageRating:
+          type: [number, 'null']
+        reviewCount:
+          type: integer
+        isSaved:
+          type: boolean
+        marketPriceRef:
+          $ref: '#/components/schemas/MarketPriceItem'
+        createdAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: [string, 'null']
+
+    ListingPage:
+      type: object
+      required: [listings, total, page, limit]
+      properties:
+        listings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListingSummary'
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+
+    CreateListingRequest:
+      type: object
+      required: [productName, categoryId]
+      properties:
+        productName:
+          type: string
+        variety:
+          type: string
+        categoryId:
+          type: string
+        productId:
+          type: string
+        description:
+          type: string
+        regionId:
+          type: string
+        municipality:
+          type: string
+        deliveryType:
+          type: string
+        deliveryRegions:
+          type: array
+          items:
+            type: string
+        pricePerUnit:
+          type: number
+        unitType:
+          type: string
+        minOrderQty:
+          type: number
+        availableStock:
+          type: number
+        priceNegotiable:
+          type: boolean
+        supplyFrequency:
+          type: string
+        supplyQtyPerPeriod:
+          type: number
+        supplyNotes:
+          type: string
+        productionType:
+          type: string
+        feedType:
+          type: string
+        productionNotes:
+          type: string
+
+    ConversationSummary:
+      type: object
+      required: [id, farmerId, restaurantId, createdAt]
+      properties:
+        id:
+          type: string
+        listingId:
+          type: [string, 'null']
+        listingName:
+          type: [string, 'null']
+        farmerId:
+          type: string
+        farmerName:
+          type: [string, 'null']
+        restaurantId:
+          type: string
+        restaurantName:
+          type: [string, 'null']
+        lastMessage:
+          type: [string, 'null']
+        lastMessageAt:
+          type: [string, 'null']
+        unreadCount:
+          type: integer
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    ConversationDetail:
+      type: object
+      required: [id, farmerId, restaurantId, createdAt]
+      properties:
+        id:
+          type: string
+        listingId:
+          type: [string, 'null']
+        listing:
+          type: [object, 'null']
+        farmerId:
+          type: string
+        farmerName:
+          type: [string, 'null']
+        farmerVerified:
+          type: boolean
+        restaurantId:
+          type: string
+        restaurantName:
+          type: [string, 'null']
+        status:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageItem'
+        createdAt:
+          type: string
+          format: date-time
+
+    ConversationList:
+      type: object
+      required: [conversations]
+      properties:
+        conversations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversationSummary'
+
+    StartConversationRequest:
+      type: object
+      required: [farmerId]
+      properties:
+        farmerId:
+          type: string
+        listingId:
+          type: string
+        initialMessage:
+          type: string
+
+    MessageItem:
+      type: object
+      required: [id, conversationId, senderId, createdAt]
+      properties:
+        id:
+          type: string
+        conversationId:
+          type: string
+        senderId:
+          type: string
+        senderName:
+          type: [string, 'null']
+        content:
+          type: [string, 'null']
+        messageType:
+          type: string
+        isRead:
+          type: boolean
+        attachments:
+          type: array
+          items:
+            type: object
+        createdAt:
+          type: string
+          format: date-time
+
+    MessageList:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageItem'
+
+    SendMessageRequest:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+        messageType:
+          type: string
+
+    ContractSummary:
+      type: object
+      required: [id, conversationId, buyerId, sellerId, status, createdAt]
+      properties:
+        id:
+          type: string
+        conversationId:
+          type: string
+        buyerId:
+          type: string
+        sellerId:
+          type: string
+        productName:
+          type: [string, 'null']
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    ContractDetail:
+      type: object
+      required: [id, conversationId, buyerId, sellerId, status, createdAt]
+      properties:
+        id:
+          type: string
+        conversationId:
+          type: string
+        buyerId:
+          type: string
+        sellerId:
+          type: string
+        productName:
+          type: [string, 'null']
+        quantity:
+          type: [string, 'null']
+        unit:
+          type: [string, 'null']
+        pricePerUnit:
+          type: [string, 'null']
+        deliverySchedule:
+          type: [string, 'null']
+        deliveryLocation:
+          type: [string, 'null']
+        paymentTerms:
+          type: [string, 'null']
+        breachHandling:
+          type: [string, 'null']
+        specialNotes:
+          type: [string, 'null']
+        draftGeorgian:
+          type: [string, 'null']
+        simpleSummary:
+          type: [string, 'null']
+        legalWarnings:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+        naturalLanguageRequest:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ContractList:
+      type: object
+      required: [contracts]
+      properties:
+        contracts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractSummary'
+
+    CreateContractRequest:
+      type: object
+      required: [conversationId, naturalLanguageRequest]
+      properties:
+        conversationId:
+          type: string
+        naturalLanguageRequest:
+          type: string
+        listingId:
+          type: string
+
+    ContractActionRequest:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [accepted, rejected, revision_requested]
+        note:
+          type: string
+
+    ReviseContractRequest:
+      type: object
+      required: [naturalLanguageRequest]
+      properties:
+        naturalLanguageRequest:
+          type: string
+        productName:
+          type: string
+        quantity:
+          type: string
+        unit:
+          type: string
+        pricePerUnit:
+          type: string
+        deliverySchedule:
+          type: string
+        deliveryLocation:
+          type: string
+        paymentTerms:
+          type: string
+        draftGeorgian:
+          type: string
+
+    DashboardStats:
+      type: object
+      required: [conversationCount, unreadMessageCount, unreadNotificationCount, pendingContractCount, listingCount, publishedListingCount, draftListingCount, savedListingCount, verificationStatus]
+      properties:
+        conversationCount:
+          type: integer
+        unreadMessageCount:
+          type: integer
+        unreadNotificationCount:
+          type: integer
+        pendingContractCount:
+          type: integer
+        listingCount:
+          type: integer
+        publishedListingCount:
+          type: integer
+        draftListingCount:
+          type: integer
+        savedListingCount:
+          type: integer
+        verificationStatus:
+          type: string
+
+    ReviewItem:
+      type: object
+      required: [id, reviewerId, revieweeId, rating, createdAt]
+      properties:
+        id:
+          type: string
+        reviewerId:
+          type: string
+        reviewerName:
+          type: [string, 'null']
+        revieweeId:
+          type: string
+        rating:
+          type: integer
+        comment:
+          type: [string, 'null']
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    ReviewList:
+      type: object
+      required: [reviews, averageRating, totalCount]
+      properties:
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewItem'
+        averageRating:
+          type: number
+        totalCount:
+          type: integer
+
+    CreateReviewRequest:
+      type: object
+      required: [revieweeId, rating]
+      properties:
+        revieweeId:
+          type: string
+        conversationId:
+          type: string
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+
+    NotificationItem:
+      type: object
+      required: [id, userId, type, title, isRead, createdAt]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        type:
+          type: string
+        title:
+          type: string
+        body:
+          type: [string, 'null']
+        data:
+          type: [object, 'null']
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    NotificationList:
+      type: object
+      required: [notifications, unreadCount]
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationItem'
+        unreadCount:
+          type: integer
+
+    MarketPriceItem:
+      type: object
+      required: [id, unit, minPrice, maxPrice, avgPrice]
+      properties:
+        id:
+          type: string
+        productId:
+          type: [string, 'null']
+        categoryId:
+          type: [string, 'null']
+        regionId:
+          type: [string, 'null']
+        unit:
+          type: string
+        minPrice:
+          type: string
+        maxPrice:
+          type: string
+        avgPrice:
+          type: string
+        dataSource:
+          type: [string, 'null']
+        validFrom:
+          type: string
+          format: date-time
+
+    MarketPriceList:
+      type: object
+      required: [prices]
+      properties:
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarketPriceItem'
+
+    VerificationStatus:
+      type: object
+      required: [status]
+      properties:
+        id:
+          type: [string, 'null']
+        status:
+          type: string
+          enum: [pending, verified, failed, retry_required, under_review, not_started]
+        rejectionReason:
+          type: [string, 'null']
+        verifiedAt:
+          type: [string, 'null']
+
+    RequestUploadUrlBody:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
+        size:
+          type: number
+        contentType:
+          type: string
+
+    RequestUploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL:
+          type: string
+          format: uri
+        objectPath:
+          type: string
+        metadata:
+          type: object
+          properties:
+            name:
+              type: string
+            size:
+              type: number
+            contentType:
+              type: string
+
+    UpdateListingDraftBody:
+      type: object
+      properties:
+        productName:
+          type: string
+        variety:
+          type: string
+        categoryId:
+          type: string
+        productId:
+          type: string
+        description:
+          type: string
+        regionId:
+          type: string
+        municipality:
+          type: string
+        deliveryType:
+          type: string
+        deliveryRegions:
+          type: array
+          items:
+            type: string
+        pricePerUnit:
+          type: number
+        unitType:
+          type: string
+        minOrderQty:
+          type: number
+        availableStock:
+          type: number
+        priceNegotiable:
+          type: boolean
+        supplyFrequency:
+          type: string
+        supplyQtyPerPeriod:
+          type: number
+        supplyNotes:
+          type: string
+        productionType:
+          type: string
+        feedType:
+          type: string
+        productionNotes:
+          type: string
+
+    UpdateListingDraftResponse:
+      type: object
+      required: [id, status, updatedAt]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+
+    SubmitVerificationRequest:
+      type: object
+      properties:
+        idImageUrl:
+          type: string
+        selfieUrl:
+          type: string

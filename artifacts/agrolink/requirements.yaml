@@ -1,0 +1,20 @@
+packages:
+  "framer-motion": "For page transitions and interactive animations to create a premium feel"
+  "date-fns": "For elegant date formatting in chats and listings"
+  "clsx": "Utility for constructing conditional class names"
+  "tailwind-merge": "Utility for merging tailwind classes without conflicts"
+
+images:
+  - path: "artifacts/agrolink/public/images/hero-bg.png"
+    description: "Beautiful modern Georgian agricultural landscape, very minimal and clean, with a subtle deep forest green overlay to allow text to be readable over it. Premium aesthetic."
+    aspect_ratio: "16:9"
+  - path: "artifacts/agrolink/public/images/logo.png"
+    description: "Minimalist geometric modern B2B logo for AgroLink, a deep green abstract leaf connecting smoothly to a location pin on a transparent background."
+    aspect_ratio: "1:1"
+  - path: "artifacts/agrolink/public/images/auth-bg.png"
+    description: "Clean organic texture in very light grey and subtle green, premium minimal background pattern."
+    aspect_ratio: "16:9"
+
+notes:
+  - Use React Query hooks from @workspace/api-client-react
+  - Replit Auth handles session management natively

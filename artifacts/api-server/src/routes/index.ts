@@ -1,8 +1,42 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import authRouter from "./auth";
+import usersRouter from "./users";
+import profilesRouter from "./profiles";
+import regionsRouter from "./regions";
+import categoriesRouter from "./categories";
+import listingsRouter from "./listings";
+import conversationsRouter from "./conversations";
+import notificationsRouter from "./notifications";
+import verificationRouter from "./verification";
+import marketRouter from "./market";
+import reviewsRouter from "./reviews";
+import contractsRouter from "./contracts";
+import storageRouter from "./storage";
+import dashboardRouter from "./dashboard";
+import savedRouter from "./saved";
+import supportRouter from "./support";
+import adminRouter from "./admin";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(authRouter);
+router.use(usersRouter);
+router.use(profilesRouter);
+router.use(regionsRouter);
+router.use(categoriesRouter);
+router.use(listingsRouter);
+router.use(conversationsRouter);
+router.use(notificationsRouter);
+router.use(verificationRouter);
+router.use(marketRouter);
+router.use(reviewsRouter);
+router.use(contractsRouter);
+router.use(storageRouter);
+router.use(dashboardRouter);
+router.use(savedRouter);
+router.use(supportRouter);
+router.use(adminRouter);
 
 export default router;

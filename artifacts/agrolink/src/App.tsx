@@ -1,0 +1,87 @@
+import { Switch, Route, Router as WouterRouter } from "wouter";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { I18nProvider } from "@/lib/i18n";
+
+import Landing from "@/pages/Landing";
+import RoleSelect from "@/pages/RoleSelect";
+import Dashboard from "@/pages/Dashboard";
+import Listings from "@/pages/Listings";
+import ListingDetail from "@/pages/ListingDetail";
+import Messages from "@/pages/Messages";
+import ChatDetail from "@/pages/ChatDetail";
+import Profile from "@/pages/Profile";
+import FarmerOnboarding from "@/pages/FarmerOnboarding";
+import RestaurantOnboarding from "@/pages/RestaurantOnboarding";
+import VerificationCenter from "@/pages/VerificationCenter";
+import ListingCreationWizard from "@/pages/ListingCreationWizard";
+import MyListings from "@/pages/MyListings";
+import Contracts from "@/pages/Contracts";
+import ContractDetail from "@/pages/ContractDetail";
+import SavedItems from "@/pages/SavedItems";
+import Settings from "@/pages/Settings";
+import SupportCenter from "@/pages/SupportCenter";
+import AdminUsers from "@/pages/admin/AdminUsers";
+import AdminListings from "@/pages/admin/AdminListings";
+import AdminReports from "@/pages/admin/AdminReports";
+import NotFound from "@/pages/not-found";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: false,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+function Router() {
+  return (
+    <Switch>
+      {/* Public routes — no auth required */}
+      <Route path="/" component={Landing} />
+      <Route path="/listings" component={Listings} />
+      <Route path="/listings/:id" component={ListingDetail} />
+
+      {/* Auth-required routes */}
+      <Route path="/role-select" component={RoleSelect} />
+      <Route path="/dashboard" component={Dashboard} />
+      <Route path="/messages" component={Messages} />
+      <Route path="/messages/:id" component={ChatDetail} />
+      <Route path="/profile" component={Profile} />
+      <Route path="/onboarding/farmer" component={FarmerOnboarding} />
+      <Route path="/onboarding/restaurant" component={RestaurantOnboarding} />
+      <Route path="/verification" component={VerificationCenter} />
+      <Route path="/listings/new" component={ListingCreationWizard} />
+      <Route path="/my-listings" component={MyListings} />
+      <Route path="/contracts" component={Contracts} />
+      <Route path="/contracts/:id" component={ContractDetail} />
+      <Route path="/saved" component={SavedItems} />
+      <Route path="/settings" component={Settings} />
+      <Route path="/support" component={SupportCenter} />
+      <Route path="/admin/users" component={AdminUsers} />
+      <Route path="/admin/listings" component={AdminListings} />
+      <Route path="/admin/reports" component={AdminReports} />
+
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
+function App() {
+  return (
+    <I18nProvider locale="ka-GE">
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Router />
+          </WouterRouter>
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </I18nProvider>
+  );
+}
+
+export default App;
