@@ -1,8 +1,8 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useLocation } from "wouter";
+import { useLocation, useRoute } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Button, Card, Input, Badge } from "@/components/ui/design-system";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
@@ -17,6 +17,7 @@ import {
   useAddListingDocument,
   useUpdateListingDraft,
   useGetMarketPrices,
+  useGetListingById,
 } from "@workspace/api-client-react";
 import { useUpload } from "@workspace/object-storage-web";
 import {
@@ -177,8 +178,11 @@ function StepIndicator({ current, total }: { current: number; total: number }) {
 export default function ListingCreationWizard() {
   const { userProfile } = useAuthGuard(true);
   const [, setLocation] = useLocation();
+  const [matchEdit, editParams] = useRoute("/listings/:id/edit");
+  const editId = matchEdit ? editParams?.id : null;
+
   const [step, setStep] = useState(1);
-  const [createdId, setCreatedId] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(editId ?? null);
   const [images, setImages] = useState<ImageEntry[]>([]);
   const [docs, setDocs] = useState<DocEntry[]>([]);
   const [newDocType, setNewDocType] = useState<DocType>("license");
@@ -186,6 +190,10 @@ export default function ListingCreationWizard() {
   const [categorySearch, setCategorySearch] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const lastAutosave = useRef<Record<string, unknown>>({});
+
+  const { data: existingListing } = useGetListingById(editId ?? "", {
+    query: { enabled: !!editId },
+  });
 
   const createListing = useCreateListing();
   const publishListing = usePublishListing();
@@ -245,6 +253,45 @@ export default function ListingCreationWizard() {
       deliveryRegions: [],
     },
   });
+
+  // Pre-populate form when editing an existing listing
+  useEffect(() => {
+    if (!existingListing) return;
+    form.reset({
+      categoryId: existingListing.categoryId ?? "",
+      productName: existingListing.productName ?? "",
+      variety: existingListing.variety ?? undefined,
+      regionId: existingListing.regionId ?? undefined,
+      municipality: existingListing.municipality ?? undefined,
+      deliveryType: (existingListing.deliveryType as FormData["deliveryType"]) ?? "none",
+      deliveryRegions: (existingListing.deliveryRegions as string[]) ?? [],
+      pricePerUnit: existingListing.pricePerUnit ? Number(existingListing.pricePerUnit) : undefined,
+      unitType: existingListing.unitType ?? "კგ",
+      minOrderQty: existingListing.minOrderQty ? Number(existingListing.minOrderQty) : undefined,
+      availableStock: existingListing.availableStock ? Number(existingListing.availableStock) : undefined,
+      priceNegotiable: existingListing.priceNegotiable ?? false,
+      supplyFrequency: (existingListing.supplyFrequency as FormData["supplyFrequency"]) ?? "weekly",
+      supplyQtyPerPeriod: existingListing.supplyQtyPerPeriod ? Number(existingListing.supplyQtyPerPeriod) : undefined,
+      supplyNotes: existingListing.supplyNotes ?? undefined,
+      productionType: (existingListing.productionType as FormData["productionType"]) ?? undefined,
+      description: existingListing.description ?? undefined,
+    });
+    // Pre-load existing images
+    if (existingListing.images?.length) {
+      setImages(existingListing.images.map((img: { url: string; id?: string }) => ({ url: img.url, saved: true, id: img.id })));
+    }
+    // Pre-load existing documents
+    if (existingListing.documents?.length) {
+      setDocs(existingListing.documents.map((doc: { url: string; fileName: string; documentType: string; id?: string }) => ({
+        url: doc.url,
+        fileName: doc.fileName ?? "document",
+        docType: (doc.documentType as DocType) ?? "other",
+        saved: true,
+        id: doc.id,
+      })));
+    }
+    lastAutosave.current = { categoryId: existingListing.categoryId };
+  }, [existingListing]);
 
   const watchedCategoryId = form.watch("categoryId");
   const watchedProductId = form.watch("productId");
@@ -308,7 +355,8 @@ export default function ListingCreationWizard() {
     const valid = await form.trigger(fields as (keyof FormData)[]);
     if (!valid) return;
 
-    if (step === 1 && !createdId) {
+    // In create mode (no createdId), create a draft when leaving step 1
+    if (step === 1 && !createdId && !editId) {
       await handleCreateDraft();
       return;
     }

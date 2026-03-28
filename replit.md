@@ -43,19 +43,33 @@ artifacts-monorepo/
 ## Application Features
 
 - **Landing page** — Georgian-language B2B agro marketplace
+- **Dark mode** — System/manual dark mode toggle via ThemeProvider + `.dark` CSS class
+- **Demo mode banner** — Amber banner shows site-wide when demo_mode=true (admin-controllable)
 - **Role-based access** — Farmer, Restaurant/Business, Admin
-- **Farmer onboarding** — Profile setup wizard
+- **Farmer onboarding** — Profile setup wizard with photo upload
 - **Restaurant onboarding** — Business profile setup
-- **Listings** — Product listings with categories, regions, media
-- **Marketplace** — Browse and search listings
+- **Listings** — Product listings with categories, regions, media; real-time filters (search, region, price, sort)
+- **Marketplace** — Browse and filter listings with real-time search
+- **Listing wizard** — 15-step creation wizard; supports edit mode (pre-populates from existing listing)
 - **Messaging** — In-app chat between farmers and businesses
-- **Contracts** — AI-assisted contract workflow
+- **Post-chat ratings** — Star rating form appears in ChatDetail for eligible farmer-business pairs
+- **Contracts** — AI-assisted contract workflow (no emojis in contract text)
 - **Reviews** — Rating and review system
-- **Notifications** — In-app notifications
+- **Notifications** — In-app notifications panel
 - **Verification** — KYC verification center
 - **Market Prices** — Reference price data
-- **Admin panel** — User/listing management
+- **Admin panel** — `/admin` — Demo mode toggle, subscription price editor, user/listing moderation nav
+- **Analytics** — `/analytics` — Charts for category, region, price breakdown + personal stats
+- **Public Profiles** — `/users/:userId` — Public farmer/business profile with listings and reviews
 - **Saved Items** — Bookmark listings
+- **Settings** — Account, notifications, subscription plans (9.99₾/29.99₾), privacy
+
+## Database Tables
+
+- `system_settings` — Key/value store: `demo_mode`, `farmer_subscription_price`, `business_subscription_price`
+- `product_categories` — 15 Georgian agricultural categories (seeded)
+- `regions` — 12 Georgian regions with `name_ka` Georgian names (seeded)
+- `municipalities` — 18 municipalities seeded
 
 ## Database Schema
 

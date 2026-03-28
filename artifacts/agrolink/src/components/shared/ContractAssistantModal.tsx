@@ -175,11 +175,11 @@ export default function ContractAssistantModal({
                 className="w-full min-h-[140px] p-4 rounded-xl border border-border bg-muted/30 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
               />
               <div className="flex gap-3 flex-wrap text-xs text-muted-foreground">
-                <span>📦 <strong>პროდუქტი</strong></span>
-                <span>⚖️ <strong>რაოდენობა</strong></span>
-                <span>💰 <strong>ფასი</strong></span>
-                <span>🚚 <strong>მიწოდება</strong></span>
-                <span>💳 <strong>გადახდა</strong></span>
+                <span><strong>პროდუქტი</strong></span>
+                <span><strong>რაოდენობა</strong></span>
+                <span><strong>ფასი</strong></span>
+                <span><strong>მიწოდება</strong></span>
+                <span><strong>გადახდა</strong></span>
               </div>
             </div>
           )}

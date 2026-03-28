@@ -161,17 +161,16 @@ export default function ContractDetail() {
               <div className="space-y-3 text-sm">
                 <p className="font-semibold text-primary">მოკლე შინაარსი (გამარტივებული)</p>
                 {[
-                  ["📦 პროდუქტი", contract.productName],
-                  ["📏 რაოდენობა", contract.quantity ? `${contract.quantity} ${contract.unit || ""}` : null],
-                  ["💰 ფასი", contract.pricePerUnit ? `${contract.pricePerUnit} ₾/${contract.unit || "ერთ."}` : null],
-                  ["🚚 მიწოდება", contract.deliverySchedule],
-                  ["📍 ადგილი", contract.deliveryLocation],
-                  ["💳 გადახდა", contract.paymentTerms],
+                  ["პროდუქტი", contract.productName],
+                  ["რაოდენობა", contract.quantity ? `${contract.quantity} ${contract.unit || ""}` : null],
+                  ["ფასი", contract.pricePerUnit ? `${contract.pricePerUnit} ₾/${contract.unit || "ერთ."}` : null],
+                  ["მიწოდება", contract.deliverySchedule],
+                  ["ადგილი", contract.deliveryLocation],
+                  ["გადახდა", contract.paymentTerms],
                 ].filter(([, v]) => v).map(([label, value]) => (
                   <div key={label as string} className="flex items-start gap-2 p-3 bg-muted/40 rounded-xl border border-border/40">
-                    <span className="shrink-0">{(label as string).split(" ")[0]}</span>
                     <div>
-                      <p className="text-muted-foreground text-xs">{(label as string).slice(3)}</p>
+                      <p className="text-muted-foreground text-xs">{label as string}</p>
                       <p className="font-medium">{value as string}</p>
                     </div>
                   </div>

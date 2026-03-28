@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Card, Button } from "@/components/ui/design-system";
@@ -9,12 +10,52 @@ import {
   useGetFarmerProfile,
   useGetRestaurantProfile,
 } from "@workspace/api-client-react";
-import { User, ShieldCheck, ShieldAlert, Mail, Edit3, CheckCircle2, PlusCircle, Star, MessageSquare } from "lucide-react";
+import { useUpload } from "@workspace/object-storage-web";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { User, ShieldCheck, ShieldAlert, Mail, Edit3, CheckCircle2, PlusCircle, Star, MessageSquare, Camera, Loader2 } from "lucide-react";
 import { useGetUserReviews } from "@workspace/api-client-react";
 
 export default function Profile() {
   const { userProfile, isLoading: isAuthLoading } = useAuthGuard(true);
   const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+  const photoUpload = useUpload({
+    onSuccess: async (response) => {
+      const imageUrl = `${base}/api/storage${response.objectPath}`;
+      try {
+        const endpoint = userProfile?.role === "farmer" ? "/api/profiles/farmer" : "/api/profiles/restaurant";
+        const field = userProfile?.role === "farmer" ? "profileImageUrl" : "logoUrl";
+        const r = await fetch(`${base}${endpoint}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ [field]: imageUrl }),
+        });
+        if (r.ok) {
+          queryClient.invalidateQueries({ queryKey: ["profiles", "farmer"] });
+          queryClient.invalidateQueries({ queryKey: ["profiles", "restaurant"] });
+          toast({ title: "ფოტო განახლდა" });
+        }
+      } catch {
+        toast({ title: "შეცდომა", variant: "destructive" });
+      } finally {
+        setUploadingPhoto(false);
+      }
+    },
+  });
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    photoUpload.uploadFile(file);
+  };
 
   const isFarmer = userProfile?.role === "farmer";
   const isRestaurant = userProfile?.role === "restaurant";
@@ -84,17 +125,40 @@ export default function Profile() {
           {/* Profile header card */}
           <Card className="p-6">
             <div className="flex items-start gap-5">
-              {(isFarmer ? farmerProfile?.profileImageUrl : restaurantProfile?.logoUrl) ? (
-                <img
-                  src={isFarmer ? farmerProfile!.profileImageUrl! : restaurantProfile!.logoUrl!}
-                  alt={displayName}
-                  className="w-20 h-20 rounded-full object-cover shrink-0 border-2 border-border"
+              <div className="relative shrink-0 group">
+                {(isFarmer ? farmerProfile?.profileImageUrl : restaurantProfile?.logoUrl) ? (
+                  <img
+                    src={isFarmer ? farmerProfile!.profileImageUrl! : restaurantProfile!.logoUrl!}
+                    alt={displayName}
+                    className="w-20 h-20 rounded-full object-cover border-2 border-border"
+                  />
+                ) : (
+                  <div className="w-20 h-20 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                    <User className="w-9 h-9" />
+                  </div>
+                )}
+                {hasProfile && (
+                  <button
+                    onClick={() => photoInputRef.current?.click()}
+                    disabled={uploadingPhoto}
+                    className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    title="ფოტოს შეცვლა"
+                  >
+                    {uploadingPhoto ? (
+                      <Loader2 className="w-5 h-5 text-white animate-spin" />
+                    ) : (
+                      <Camera className="w-5 h-5 text-white" />
+                    )}
+                  </button>
+                )}
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handlePhotoChange}
                 />
-              ) : (
-                <div className="w-20 h-20 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <User className="w-9 h-9" />
-                </div>
-              )}
+              </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-3 flex-wrap mb-1.5">
                   <h2 className="text-xl font-bold truncate">{displayName || "პროფილი"}</h2>

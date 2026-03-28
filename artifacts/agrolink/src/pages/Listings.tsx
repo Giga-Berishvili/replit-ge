@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Input, Button, Card } from "@/components/ui/design-system";
 import { ListingCard } from "@/components/shared/ListingCard";
@@ -204,23 +204,24 @@ function FilterContent({
 
 export default function Listings() {
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const [showSheet, setShowSheet] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [priceMinInput, setPriceMinInput] = useState("");
   const [priceMaxInput, setPriceMaxInput] = useState("");
 
-  const filters = parseFilters(typeof window !== "undefined" ? window.location.search : "");
+  const filters = parseFilters(search);
 
   useEffect(() => {
     setSearchInput(filters.q);
-    if (filters.priceMin != null) setPriceMinInput(String(filters.priceMin));
-    if (filters.priceMax != null) setPriceMaxInput(String(filters.priceMax));
-  }, []);
+    setPriceMinInput(filters.priceMin != null ? String(filters.priceMin) : "");
+    setPriceMaxInput(filters.priceMax != null ? String(filters.priceMax) : "");
+  }, [search]);
 
   useEffect(() => {
     const t = setTimeout(() => {
       setLocation("/listings" + buildSearch({ ...filters, q: searchInput }), { replace: true });
-    }, 350);
+    }, 300);
     return () => clearTimeout(t);
   }, [searchInput]);
 
@@ -241,6 +242,9 @@ export default function Listings() {
     verifiedOnly: filters.verifiedOnly || undefined,
     deliveryAvailable: filters.deliveryAvailable || undefined,
     recurringSupply: filters.recurringSupply || undefined,
+    minPrice: filters.priceMin,
+    maxPrice: filters.priceMax,
+    sort: filters.sort !== "newest" ? filters.sort : undefined,
     limit: 24,
   });
 

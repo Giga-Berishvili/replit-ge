@@ -5,11 +5,11 @@ import { useAuthGuard } from "@/hooks/use-auth-guard";
 import { useUpdateUserProfile, useGetCurrentUser } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { Settings as SettingsIcon, User, Bell, Shield, ChevronRight, Save, Lock } from "lucide-react";
+import { Settings as SettingsIcon, User, Bell, Shield, ChevronRight, Save, Lock, CreditCard, CheckCircle2, Star, Zap } from "lucide-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { Link } from "wouter";
 
-type Tab = "account" | "notifications" | "privacy";
+type Tab = "account" | "notifications" | "privacy" | "subscription";
 
 type NotifPrefs = { new_message: boolean; contract_action: boolean; listing_status: boolean; review_received: boolean; system: boolean };
 type PrivacyPrefs = { profileVisible: boolean; ratingsVisible: boolean; activityTracking: boolean };
@@ -39,6 +39,20 @@ export default function Settings() {
     activityTracking: false,
   });
 
+  const [subPrices, setSubPrices] = useState({ farmer: "9.99", business: "29.99" });
+  const [currentPlan] = useState<"free" | "farmer" | "business">("free");
+
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+  useEffect(() => {
+    fetch(`${base}/api/subscription/prices`, { credentials: "include" })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data?.farmer) setSubPrices({ farmer: data.farmer, business: data.business });
+      })
+      .catch(() => {});
+  }, []);
+
   const { data: currentUser } = useGetCurrentUser({ query: { enabled: !!user } });
 
   useEffect(() => {
@@ -65,6 +79,7 @@ export default function Settings() {
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: "account", label: "ანგარიში", icon: <User className="w-4 h-4" /> },
     { id: "notifications", label: "შეტყობინებები", icon: <Bell className="w-4 h-4" /> },
+    { id: "subscription", label: "გამოწერა", icon: <CreditCard className="w-4 h-4" /> },
     { id: "privacy", label: "კონფიდენციალობა", icon: <Shield className="w-4 h-4" /> },
   ];
 
@@ -217,6 +232,101 @@ export default function Settings() {
                 <Button size="sm" onClick={() => toast({ title: "პარამეტრები შენახულია" })}>შენახვა</Button>
               </div>
             </Card>
+          )}
+
+          {/* Subscription Tab */}
+          {activeTab === "subscription" && (
+            <div className="space-y-4">
+              <Card className="p-6">
+                <h2 className="font-bold text-lg mb-1">გამოწერის გეგმა</h2>
+                <p className="text-sm text-muted-foreground mb-6">აირჩიეთ გეგმა, რომელიც შეესაბამება თქვენს საჭიროებებს</p>
+
+                {/* Current Plan */}
+                <div className="p-4 rounded-xl bg-muted/50 border border-border mb-6">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Star className="w-4 h-4 text-muted-foreground" />
+                    <span className="font-semibold text-sm">მიმდინარე გეგმა: <span className="text-primary">უფასო</span></span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">გაფართოვებული შესაძლებლობებისთვის განაახლეთ გეგმა</p>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  {/* Farmer Plan */}
+                  <div className={`p-5 rounded-2xl border-2 relative ${currentPlan === "farmer" ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"} transition-all`}>
+                    {currentPlan === "farmer" && (
+                      <span className="absolute -top-3 left-4 bg-primary text-white text-xs font-bold px-3 py-1 rounded-full">მიმდინარე</span>
+                    )}
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 rounded-lg bg-green-100 text-green-700 flex items-center justify-center">
+                        <Zap className="w-4 h-4" />
+                      </div>
+                      <span className="font-bold">ფერმერის გეგმა</span>
+                    </div>
+                    <div className="mb-4">
+                      <span className="text-3xl font-bold">₾{subPrices.farmer}</span>
+                      <span className="text-sm text-muted-foreground">/თვე</span>
+                    </div>
+                    <ul className="space-y-2 mb-5 text-sm">
+                      {["განუსაზღვრელი განცხადებები", "ვერიფიკაციის ნიშანი", "ანალიტიკის ხელსაწყოები", "პრიორიტეტული პოზიცია", "ჩატის ისტორია 12 თვე"].map(f => (
+                        <li key={f} className="flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <Button
+                      size="sm"
+                      className="w-full"
+                      variant={currentPlan === "farmer" ? "outline" : "primary"}
+                      onClick={() => toast({ title: "მალე ხელმისაწვდომი", description: "გადახდის სისტემა მუშავდება" })}
+                    >
+                      {currentPlan === "farmer" ? "მიმდინარე გეგმა" : "განახლება"}
+                    </Button>
+                  </div>
+
+                  {/* Business Plan */}
+                  <div className={`p-5 rounded-2xl border-2 relative ${currentPlan === "business" ? "border-primary bg-primary/5" : "border-primary/30 bg-primary/3 hover:border-primary/60"} transition-all`}>
+                    <span className="absolute -top-3 left-4 bg-amber-500 text-white text-xs font-bold px-3 py-1 rounded-full">პოპულარული</span>
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                        <Star className="w-4 h-4" />
+                      </div>
+                      <span className="font-bold">ბიზნეს გეგმა</span>
+                    </div>
+                    <div className="mb-4">
+                      <span className="text-3xl font-bold">₾{subPrices.business}</span>
+                      <span className="text-sm text-muted-foreground">/თვე</span>
+                    </div>
+                    <ul className="space-y-2 mb-5 text-sm">
+                      {["ყველა ფერმერის შესაძლებლობა", "გაფართოებული ანალიტიკა", "API წვდომა", "მენეჯერის მხარდაჭერა", "პრემიუმ ლოგო პლატფორმაზე"].map(f => (
+                        <li key={f} className="flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <Button
+                      size="sm"
+                      className="w-full"
+                      variant={currentPlan === "business" ? "outline" : "primary"}
+                      onClick={() => toast({ title: "მალე ხელმისაწვდომი", description: "გადახდის სისტემა მუშავდება" })}
+                    >
+                      {currentPlan === "business" ? "მიმდინარე გეგმა" : "განახლება"}
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="p-5 flex items-start gap-3">
+                <CreditCard className="w-5 h-5 text-primary mt-0.5 shrink-0" />
+                <div>
+                  <p className="font-medium text-sm">გადახდის მეთოდები</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    ვიზა, Mastercard, TBC Pay, BOG Pay — ყველა გადახდა დაცულია SSL-ით
+                  </p>
+                </div>
+              </Card>
+            </div>
           )}
 
           {/* Privacy Tab */}

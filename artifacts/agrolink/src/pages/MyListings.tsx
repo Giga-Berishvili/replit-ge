@@ -248,7 +248,8 @@ export default function MyListings() {
                       )}
                       <button
                         className="flex items-center justify-center gap-1.5 px-3 py-2 border border-border rounded-lg text-xs font-semibold hover:bg-muted transition-colors"
-                        onClick={() => setLocation(`/listings/${listing.id}`)}
+                        onClick={() => setLocation(`/listings/${listing.id}/edit`)}
+                        title="რედაქტირება"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>

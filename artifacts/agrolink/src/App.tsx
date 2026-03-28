@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { I18nProvider } from "@/lib/i18n";
+import { ThemeProvider } from "@/lib/theme";
+import { DemoBanner } from "@/components/shared/DemoBanner";
 
 import Landing from "@/pages/Landing";
 import RoleSelect from "@/pages/RoleSelect";
@@ -12,6 +14,7 @@ import ListingDetail from "@/pages/ListingDetail";
 import Messages from "@/pages/Messages";
 import ChatDetail from "@/pages/ChatDetail";
 import Profile from "@/pages/Profile";
+import PublicProfile from "@/pages/PublicProfile";
 import FarmerOnboarding from "@/pages/FarmerOnboarding";
 import RestaurantOnboarding from "@/pages/RestaurantOnboarding";
 import VerificationCenter from "@/pages/VerificationCenter";
@@ -22,6 +25,8 @@ import ContractDetail from "@/pages/ContractDetail";
 import SavedItems from "@/pages/SavedItems";
 import Settings from "@/pages/Settings";
 import SupportCenter from "@/pages/SupportCenter";
+import Analytics from "@/pages/Analytics";
+import AdminPanel from "@/pages/admin/AdminPanel";
 import AdminUsers from "@/pages/admin/AdminUsers";
 import AdminListings from "@/pages/admin/AdminListings";
 import AdminReports from "@/pages/admin/AdminReports";
@@ -43,6 +48,7 @@ function Router() {
       <Route path="/" component={Landing} />
       <Route path="/listings" component={Listings} />
       <Route path="/listings/:id" component={ListingDetail} />
+      <Route path="/users/:userId" component={PublicProfile} />
 
       {/* Auth-required routes */}
       <Route path="/role-select" component={RoleSelect} />
@@ -54,12 +60,15 @@ function Router() {
       <Route path="/onboarding/restaurant" component={RestaurantOnboarding} />
       <Route path="/verification" component={VerificationCenter} />
       <Route path="/listings/new" component={ListingCreationWizard} />
+      <Route path="/listings/:id/edit" component={ListingCreationWizard} />
       <Route path="/my-listings" component={MyListings} />
       <Route path="/contracts" component={Contracts} />
       <Route path="/contracts/:id" component={ContractDetail} />
       <Route path="/saved" component={SavedItems} />
       <Route path="/settings" component={Settings} />
       <Route path="/support" component={SupportCenter} />
+      <Route path="/analytics" component={Analytics} />
+      <Route path="/admin" component={AdminPanel} />
       <Route path="/admin/users" component={AdminUsers} />
       <Route path="/admin/listings" component={AdminListings} />
       <Route path="/admin/reports" component={AdminReports} />
@@ -71,16 +80,19 @@ function Router() {
 
 function App() {
   return (
-    <I18nProvider locale="ka-GE">
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Router />
-          </WouterRouter>
-          <Toaster />
-        </TooltipProvider>
-      </QueryClientProvider>
-    </I18nProvider>
+    <ThemeProvider>
+      <I18nProvider locale="ka-GE">
+        <QueryClientProvider client={queryClient}>
+          <TooltipProvider>
+            <DemoBanner />
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <Router />
+            </WouterRouter>
+            <Toaster />
+          </TooltipProvider>
+        </QueryClientProvider>
+      </I18nProvider>
+    </ThemeProvider>
   );
 }
 

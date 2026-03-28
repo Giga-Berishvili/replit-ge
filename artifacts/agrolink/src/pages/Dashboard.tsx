@@ -51,7 +51,7 @@ export default function Dashboard() {
         <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="flex-1">
             <h1 className="text-3xl font-bold mb-2">
-              გამარჯობა, {userProfile.firstName || "მომხმარებელო"} 👋
+              გამარჯობა, {userProfile.firstName || "მომხმარებელო"}
             </h1>
             <p className="text-muted-foreground mb-3">
               {isFarmer
