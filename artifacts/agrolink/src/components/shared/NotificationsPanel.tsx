@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Bell, X, Check, MessageSquare, FileText, ShieldCheck, Star } from "lucide-react";
 import { Button } from "@/components/ui/design-system";
 import { useListNotifications, useMarkNotificationRead, useMarkAllNotificationsRead, getListNotificationsQueryKey } from "@workspace/api-client-react";
@@ -25,9 +25,40 @@ const NOTIF_HREF: Record<string, (data: Record<string, unknown>) => string> = {
   system: () => "/dashboard",
 };
 
-export default function NotificationsPanel() {
+interface NotificationsPanelProps {
+  side?: "sidebar" | "header";
+}
+
+export default function NotificationsPanel({ side = "header" }: NotificationsPanelProps) {
   const [open, setOpen] = useState(false);
+  const [panelStyle, setPanelStyle] = useState<React.CSSProperties>({});
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!open || !buttonRef.current) return;
+    const rect = buttonRef.current.getBoundingClientRect();
+    const panelWidth = 384;
+    const panelMaxHeight = window.innerHeight * 0.7;
+    const spaceBelow = window.innerHeight - rect.bottom - 8;
+    const spaceAbove = rect.top - 8;
+    const openUp = spaceBelow < 200 && spaceAbove > spaceBelow;
+    let left = rect.left;
+    if (left + panelWidth > window.innerWidth - 12) {
+      left = window.innerWidth - panelWidth - 12;
+    }
+    if (left < 8) left = 8;
+    setPanelStyle({
+      position: "fixed",
+      left,
+      ...(openUp
+        ? { bottom: window.innerHeight - rect.top + 8, maxHeight: Math.min(spaceAbove, panelMaxHeight) }
+        : { top: rect.bottom + 8, maxHeight: Math.min(spaceBelow, panelMaxHeight) }
+      ),
+      width: Math.min(panelWidth, window.innerWidth - 24),
+      zIndex: 9999,
+    });
+  }, [open]);
   const { data: notifsData, refetch } = useListNotifications({ query: { enabled: true } });
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
@@ -57,6 +88,7 @@ export default function NotificationsPanel() {
   return (
     <div className="relative">
       <button
+        ref={buttonRef}
         onClick={() => setOpen(!open)}
         className="relative p-2 rounded-full hover:bg-muted transition-colors"
         aria-label="შეტყობინებები"
@@ -72,7 +104,7 @@ export default function NotificationsPanel() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="fixed right-4 top-16 w-80 sm:w-96 bg-background rounded-2xl shadow-2xl border border-border/60 z-50 max-h-[70vh] flex flex-col overflow-hidden">
+          <div style={panelStyle} className="bg-background rounded-2xl shadow-2xl border border-border/60 flex flex-col overflow-hidden">
             
             <div className="flex items-center justify-between p-4 border-b border-border/60 shrink-0">
               <h3 className="font-bold">შეტყობინებები {unreadCount > 0 && <span className="text-xs bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded-full ml-1">{unreadCount}</span>}</h3>
