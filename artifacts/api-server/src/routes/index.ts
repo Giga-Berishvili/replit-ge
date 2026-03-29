@@ -19,6 +19,7 @@ import supportRouter from "./support";
 import adminRouter from "./admin";
 import reliabilityRouter from "./reliability";
 import recommendationsRouter from "./recommendations";
+import forecastRouter from "./forecast";
 
 const router: IRouter = Router();
 
@@ -42,5 +43,6 @@ router.use(supportRouter);
 router.use(adminRouter);
 router.use(reliabilityRouter);
 router.use(recommendationsRouter);
+router.use(forecastRouter);
 
 export default router;

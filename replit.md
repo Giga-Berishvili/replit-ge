@@ -13,7 +13,8 @@ Full-stack B2B agro-platform for Georgia, connecting farmers directly with resta
 5. "შეთავაზება" negotiation system (contract lifecycle, revision flow)
 6. Supplier Reliability Score badges (composite score from contracts + ratings)
 7. Market Price Intelligence (29 price references, regional matching, admin CRUD)
-8. Smart Search & Matching — `user_behavior_events` table, `/behavior-event` tracking, `/search-suggestions` autocomplete, `/recommendations` personalized scoring (category 30pt, product 15pt, price alignment 15pt, reliability 25pt, verified 10pt, trusted supplier 10pt, recency 5pt), Dashboard mode labels (Sparkles=personalized / Flame=popular), Listings search suggestions dropdown, ListingDetail similar listings panel
+8. Smart Search & Matching — `user_behavior_events` table, `/behavior-event` tracking, `/search-suggestions` autocomplete, `/recommendations` personalized scoring, Dashboard mode labels (Sparkles=personalized / Flame=popular), Listings search suggestions dropdown, ListingDetail similar listings panel
+9. Demand Forecasting for restaurant users — `/api/forecast` (moving-average gap analysis on `both_approved` contracts + saved listing signals + 20 seasonal patterns); `DemandForecastCard` on restaurant dashboard with urgency-ranked predictions, confidence tiers, in-season labels, and expand/collapse
 
 ## Stack
 

@@ -1,3 +1,4 @@
+import React, { useState as useLocalState } from "react";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Card, Button } from "@/components/ui/design-system";
@@ -15,7 +16,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
 import { useBehaviorTracker } from "@/hooks/use-behavior-tracker";
-import { PlusCircle, Search, ShieldAlert, FileText, TrendingUp, MessageSquare, Package, CheckCircle, ShieldCheck, Star, ArrowUp, Minus, ArrowDown, Heart, Handshake, ChevronRight, Sparkles, Flame } from "lucide-react";
+import { PlusCircle, Search, ShieldAlert, FileText, TrendingUp, MessageSquare, Package, CheckCircle, ShieldCheck, Star, ArrowUp, Minus, ArrowDown, Heart, Handshake, ChevronRight, Sparkles, Flame, BrainCircuit, AlertCircle, Clock, ShoppingCart, Leaf, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 
 const BASE = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
@@ -39,6 +40,191 @@ function useRecommendations(enabled: boolean) {
     enabled,
     staleTime: 5 * 60 * 1000,
   });
+}
+
+// ── Demand Forecast ────────────────────────────────────────────────────────────
+
+type ForecastItem = {
+  productName: string;
+  estimatedQty: number;
+  unit: string;
+  daysUntil: number;
+  urgency: "high" | "medium" | "low";
+  confidence: "high" | "medium" | "low";
+  lastOrderedAt: string | null;
+  avgIntervalDays: number;
+  orderCount: number;
+  source: "contract" | "saved" | "seasonal";
+  inSeasonNow: boolean;
+};
+
+type ForecastData = {
+  items: ForecastItem[];
+  season: { name: string; month: number };
+  generatedAt: string;
+  hasContractHistory: boolean;
+};
+
+function useForecast(enabled: boolean) {
+  return useQuery<ForecastData>({
+    queryKey: ["forecast"],
+    queryFn: async () => {
+      const r = await fetch(`${BASE}/api/forecast`, { credentials: "include" });
+      if (!r.ok) throw new Error("forecast failed");
+      return r.json();
+    },
+    enabled,
+    staleTime: 15 * 60 * 1000,
+  });
+}
+
+const URGENCY_CONFIG = {
+  high:   { label: "სასწრაფო",    bg: "bg-rose-50",    border: "border-rose-200",    text: "text-rose-700",    dot: "bg-rose-500"   },
+  medium: { label: "ამ კვირაში",  bg: "bg-amber-50",   border: "border-amber-200",   text: "text-amber-700",   dot: "bg-amber-500"  },
+  low:    { label: "ახლო მომავ.", bg: "bg-emerald-50", border: "border-emerald-200", text: "text-emerald-700", dot: "bg-emerald-400"},
+};
+
+const CONFIDENCE_LABELS = {
+  high:   { label: "↑ მაღალი",  className: "text-emerald-600" },
+  medium: { label: "~ საშ.",     className: "text-amber-600"   },
+  low:    { label: "≈ საორ.",    className: "text-muted-foreground" },
+};
+
+function UrgencyDot({ urgency }: { urgency: ForecastItem["urgency"] }) {
+  return (
+    <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${URGENCY_CONFIG[urgency].dot}`} />
+  );
+}
+
+function DemandForecastCard({ isRestaurant }: { isRestaurant: boolean }) {
+  const { data, isLoading } = useForecast(isRestaurant);
+  const [expanded, setExpanded] = useLocalState(false);
+
+  if (!isRestaurant) return null;
+
+  const items = data?.items ?? [];
+  const visibleItems = expanded ? items : items.slice(0, 3);
+  const hasMore = items.length > 3;
+
+  return (
+    <Card className="overflow-hidden">
+      {/* Header */}
+      <div className="px-5 py-4 border-b border-border/60 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-violet-100 flex items-center justify-center">
+            <BrainCircuit className="w-4 h-4 text-violet-600" />
+          </div>
+          <div>
+            <h3 className="font-bold text-sm leading-tight">მოთხოვნის პროგნოზი</h3>
+            <p className="text-[11px] text-muted-foreground leading-tight">
+              {data?.season?.name ? `${data.season.name} · ` : ""}შემდეგ 2 კვირაში შეიძლება დაგჭირდეთ:
+            </p>
+          </div>
+        </div>
+        <span className="text-[10px] text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+          ასისტენტი
+        </span>
+      </div>
+
+      {/* Body */}
+      <div className="p-4">
+        {isLoading ? (
+          <div className="flex items-center gap-2 py-4 text-muted-foreground">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span className="text-sm">პროგნოზი მუშავდება...</span>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="flex flex-col items-center text-center py-6 gap-3">
+            <ShoppingCart className="w-8 h-8 text-muted-foreground/40" />
+            <div>
+              <p className="text-sm font-medium">ჯერ ისტორია არ არის</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                პირველი შეთავაზების დასრულების შემდეგ პროგნოზი გამოჩნდება
+              </p>
+            </div>
+            <Link href="/listings">
+              <Button size="sm" variant="outline">კატალოგის ნახვა</Button>
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {!data?.hasContractHistory && (
+              <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>პროგნოზი ემყარება სეზონს და შენახულ განცხადებებს. შეთავაზებების გააქტიურებით სიზუსტე გაიზრდება.</span>
+              </div>
+            )}
+
+            {visibleItems.map((item, idx) => {
+              const urg = URGENCY_CONFIG[item.urgency];
+              const conf = CONFIDENCE_LABELS[item.confidence];
+              return (
+                <div
+                  key={idx}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl border ${urg.bg} ${urg.border} transition-all`}
+                >
+                  <UrgencyDot urgency={item.urgency} />
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-semibold text-foreground truncate">{item.productName}</span>
+                      {item.inSeasonNow && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-emerald-700 bg-emerald-100 border border-emerald-200 rounded-full px-1.5 py-0.5 shrink-0">
+                          <Leaf className="w-2.5 h-2.5" /> სეზონი
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                      {item.estimatedQty > 0 ? (
+                        <span className="text-xs text-muted-foreground">
+                          ~{item.estimatedQty} {item.unit}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">რაოდენობა გასარკვევია</span>
+                      )}
+                      {item.orderCount > 0 && (
+                        <span className="text-[10px] text-muted-foreground">
+                          · {item.orderCount} შეთ-ის საფუძველზე
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <span className={`text-[10px] font-semibold ${urg.text}`}>
+                      {item.daysUntil <= 0 ? "დღეს!" : item.daysUntil === 1 ? "1 დღეში" : `${item.daysUntil} დღეში`}
+                    </span>
+                    <Link href={`/listings?q=${encodeURIComponent(item.productName)}`}>
+                      <button className="text-[10px] text-primary hover:underline">
+                        მოიძიე →
+                      </button>
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+
+            {hasMore && (
+              <button
+                onClick={() => setExpanded(e => !e)}
+                className="w-full text-xs text-primary hover:underline py-1 text-center font-medium"
+              >
+                {expanded ? "ნაკლების ჩვენება ↑" : `კიდევ ${items.length - 3} პროდუქტი ↓`}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Footer */}
+      {items.length > 0 && (
+        <div className="px-5 pb-3 flex items-center gap-1.5 text-[10px] text-muted-foreground border-t border-border/40 pt-2.5">
+          <Clock className="w-3 h-3" />
+          <span>პროგნოზი დაახლოებითია — საბოლოო გადაწყვეტილება თქვენია</span>
+        </div>
+      )}
+    </Card>
+  );
 }
 
 export default function Dashboard() {
@@ -457,6 +643,9 @@ function RestaurantDashboard({ stats }: { stats: StatsType }) {
 
       {/* Active Agreements */}
       <ActiveAgreementsSection isFarmer={false} />
+
+      {/* Demand Forecast */}
+      <DemandForecastCard isRestaurant={true} />
 
       {/* Market Insight Snippet */}
       <Card className="p-6">

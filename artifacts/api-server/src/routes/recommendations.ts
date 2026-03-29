@@ -236,8 +236,8 @@ async function buildUserContext(userId: string): Promise<UserContext> {
     savedFarmerIds = new Set(listings.map(l => l.farmerId));
   }
 
-  // Extract behavior data
-  const events = (behaviorEvents as any[]);
+  // Extract behavior data (db.execute returns a QueryResult with .rows)
+  const events = (Array.isArray(behaviorEvents) ? behaviorEvents : (behaviorEvents as any).rows ?? []) as any[];
   const categoryFreq: Record<string, number> = {};
   const productFreq: Record<string, number> = {};
   const prices: number[] = [];
