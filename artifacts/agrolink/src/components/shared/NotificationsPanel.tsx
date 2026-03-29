@@ -72,7 +72,7 @@ export default function NotificationsPanel() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-background rounded-2xl shadow-2xl border border-border/60 z-50 max-h-[70vh] flex flex-col overflow-hidden">
+          <div className="fixed right-4 top-16 w-80 sm:w-96 bg-background rounded-2xl shadow-2xl border border-border/60 z-50 max-h-[70vh] flex flex-col overflow-hidden">
             
             <div className="flex items-center justify-between p-4 border-b border-border/60 shrink-0">
               <h3 className="font-bold">შეტყობინებები {unreadCount > 0 && <span className="text-xs bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded-full ml-1">{unreadCount}</span>}</h3>

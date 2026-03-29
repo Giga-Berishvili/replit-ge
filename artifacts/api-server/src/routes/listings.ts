@@ -17,8 +17,12 @@ import {
   UpdateListingDraftParams, UpdateListingDraftBody, UpdateListingDraftResponse,
 } from "@workspace/api-zod";
 import crypto from "crypto";
+import multer from "multer";
 import { requireRole } from "../middlewares/roleMiddleware";
 import { ObjectStorageService } from "../lib/objectStorage";
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+function bufToDataUrl(buf: Buffer, mimeType: string) { return `data:${mimeType};base64,${buf.toString("base64")}`; }
 
 function numericStr(v: number | undefined): string | undefined {
   return v != null ? String(v) : undefined;
@@ -236,7 +240,7 @@ async function buildListingDetail(listingId: string, userId?: string) {
     averageRating: avgRating,
     reviewCount: reviews.length,
     isSaved,
-    marketPriceRef,
+    marketPriceRef: marketPriceRef ?? undefined,
     createdAt: listing.createdAt.toISOString(),
     publishedAt: listing.publishedAt?.toISOString() ?? null,
   };
@@ -559,6 +563,38 @@ router.post("/listings/:listingId/documents", requireRole("farmer"), async (req:
     fileName: doc.fileName,
     documentType: doc.documentType,
   }));
+});
+
+// ── POST /listings/:listingId/upload-image — direct multer image upload (bypasses object storage) ──
+router.post("/listings/:listingId/upload-image", requireRole("farmer"), upload.single("file"), async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
+  const { listingId } = req.params;
+  const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId));
+  if (!existing || existing.farmerId !== req.user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+  const sortOrder = parseInt((req.body as { sortOrder?: string }).sortOrder ?? "0") || 0;
+  const url = bufToDataUrl(req.file.buffer, req.file.mimetype || "image/jpeg");
+  const [img] = await db.insert(listingImagesTable).values({
+    id: crypto.randomUUID(), listingId, url, sortOrder,
+  }).returning();
+  res.status(201).json({ id: img.id, listingId: img.listingId, url: img.url, sortOrder: img.sortOrder ?? 0 });
+});
+
+// ── POST /listings/:listingId/upload-document — direct multer document upload (bypasses object storage) ──
+router.post("/listings/:listingId/upload-document", requireRole("farmer"), upload.single("file"), async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
+  if (!req.file) { res.status(400).json({ error: "No file uploaded" }); return; }
+  const { listingId } = req.params;
+  const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId));
+  if (!existing || existing.farmerId !== req.user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+  const body = req.body as { documentType?: string; fileName?: string };
+  const documentType = (body.documentType || "other") as "license" | "lab_result" | "veterinary_cert" | "food_safety_cert" | "analysis_report" | "other";
+  const fileName = body.fileName || req.file.originalname || "document";
+  const url = bufToDataUrl(req.file.buffer, req.file.mimetype || "application/octet-stream");
+  const [doc] = await db.insert(listingDocumentsTable).values({
+    listingId, url, fileName, documentType,
+  }).returning();
+  res.status(201).json({ id: doc.id, listingId: doc.listingId, url: doc.url, fileName: doc.fileName, documentType: doc.documentType });
 });
 
 export default router;

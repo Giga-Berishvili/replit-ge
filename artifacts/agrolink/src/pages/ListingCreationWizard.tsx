@@ -19,7 +19,6 @@ import {
   useGetMarketPrices,
   useGetListingById,
 } from "@workspace/api-client-react";
-import { useUpload } from "@workspace/object-storage-web";
 import {
   ChevronRight, ChevronLeft, CheckCircle2, Package, Truck, MapPin,
   Camera, FileText, DollarSign, RefreshCw, Leaf, FileSignature,
@@ -202,44 +201,55 @@ export default function ListingCreationWizard() {
   const addDocument = useAddListingDocument();
   const updateDraft = useUpdateListingDraft();
 
-  const imageUpload = useUpload({
-    onSuccess: async (response) => {
-      if (!createdId) return;
-      const sortOrder = images.length;
-      const objectUrl = `/api/storage${response.objectPath}`;
-      const tempEntry: ImageEntry = { url: objectUrl, saved: false };
-      setImages(prev => [...prev, tempEntry]);
-      addImage.mutate({ listingId: createdId, data: { url: objectUrl, sortOrder } }, {
-        onSuccess: (res) => {
-          setImages(prev => prev.map(img => img.url === objectUrl && !img.saved ? { ...img, saved: true, id: res.id } : img));
-        },
-        onError: () => {
-          setImages(prev => prev.filter(img => !(img.url === objectUrl && !img.saved)));
-        },
-      });
-    },
-  });
+  const [isImageUploading, setIsImageUploading] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
+  const [isDocUploading, setIsDocUploading] = useState(false);
+  const [docUploadError, setDocUploadError] = useState<string | null>(null);
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-  const docUpload = useUpload({
-    onSuccess: async (response) => {
-      if (!createdId) return;
-      const objectUrl = `/api/storage${response.objectPath}`;
-      const fileName = response.metadata?.name ?? "document";
-      const tempEntry: DocEntry = { url: objectUrl, fileName, docType: pendingDocType.current, saved: false };
-      setDocs(prev => [...prev, tempEntry]);
-      addDocument.mutate(
-        { listingId: createdId, data: { url: objectUrl, fileName, documentType: pendingDocType.current } },
-        {
-          onSuccess: (res) => {
-            setDocs(prev => prev.map(d => d.url === objectUrl && !d.saved ? { ...d, saved: true, id: res.id } : d));
-          },
-          onError: () => {
-            setDocs(prev => prev.filter(d => !(d.url === objectUrl && !d.saved)));
-          },
-        }
-      );
-    },
-  });
+  async function uploadImageFile(file: File) {
+    if (!createdId) return;
+    setIsImageUploading(true);
+    setImageUploadError(null);
+    const sortOrder = images.length;
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("sortOrder", String(sortOrder));
+      const res = await fetch(`${base}/api/listings/${createdId}/upload-image`, {
+        method: "POST", credentials: "include", body: formData,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      const data = await res.json() as { id: string; url: string };
+      setImages(prev => [...prev, { url: data.url, saved: true, id: data.id }]);
+    } catch {
+      setImageUploadError("ფოტოს ატვირთვა ვერ მოხერხდა. სცადეთ თავიდან.");
+    } finally {
+      setIsImageUploading(false);
+    }
+  }
+
+  async function uploadDocumentFile(file: File, docType: DocType) {
+    if (!createdId) return;
+    setIsDocUploading(true);
+    setDocUploadError(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("documentType", docType);
+      formData.append("fileName", file.name);
+      const res = await fetch(`${base}/api/listings/${createdId}/upload-document`, {
+        method: "POST", credentials: "include", body: formData,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      const data = await res.json() as { id: string; url: string; fileName: string; documentType: string };
+      setDocs(prev => [...prev, { url: data.url, fileName: data.fileName, docType: data.documentType as DocType, saved: true, id: data.id }]);
+    } catch {
+      setDocUploadError("დოკუმენტის ატვირთვა ვერ მოხერხდა. სცადეთ თავიდან.");
+    } finally {
+      setIsDocUploading(false);
+    }
+  }
 
   const pendingDocType = useRef<DocType>("license");
 
@@ -989,11 +999,11 @@ export default function ListingCreationWizard() {
 
               <div className="space-y-3">
                 <label className="text-sm font-semibold block">ფოტოს ატვირთვა</label>
-                <label className={`flex flex-col items-center justify-center gap-2 w-full border-2 border-dashed rounded-xl p-6 cursor-pointer transition-colors ${imageUpload.isUploading ? "border-primary/40 bg-primary/5 cursor-not-allowed" : "border-border hover:border-primary/40 hover:bg-muted/50"}`}>
-                  {imageUpload.isUploading ? (
+                <label className={`flex flex-col items-center justify-center gap-2 w-full border-2 border-dashed rounded-xl p-6 cursor-pointer transition-colors ${isImageUploading ? "border-primary/40 bg-primary/5 cursor-not-allowed" : "border-border hover:border-primary/40 hover:bg-muted/50"}`}>
+                  {isImageUploading ? (
                     <>
                       <RefreshCw className="w-8 h-8 text-primary animate-spin" />
-                      <span className="text-sm text-primary font-medium">ატვირთვა… {imageUpload.progress}%</span>
+                      <span className="text-sm text-primary font-medium">ატვირთვა…</span>
                     </>
                   ) : (
                     <>
@@ -1005,19 +1015,19 @@ export default function ListingCreationWizard() {
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     className="hidden"
-                    disabled={imageUpload.isUploading || !createdId}
+                    disabled={isImageUploading || !createdId}
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (file) {
                         e.target.value = "";
-                        await imageUpload.uploadFile(file);
+                        await uploadImageFile(file);
                       }
                     }}
                   />
                 </label>
-                {imageUpload.error && (
+                {imageUploadError && (
                   <p className="text-xs text-destructive flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" /> {imageUpload.error.message}
+                    <AlertCircle className="w-3 h-3" /> {imageUploadError}
                   </p>
                 )}
                 <div>
@@ -1107,11 +1117,11 @@ export default function ListingCreationWizard() {
                     })}
                   </div>
                 </div>
-                <label className={`flex flex-col items-center justify-center gap-2 w-full border-2 border-dashed rounded-xl p-5 cursor-pointer transition-colors ${docUpload.isUploading ? "border-primary/40 bg-primary/5 cursor-not-allowed" : "border-border hover:border-primary/40 hover:bg-muted/50"}`}>
-                  {docUpload.isUploading ? (
+                <label className={`flex flex-col items-center justify-center gap-2 w-full border-2 border-dashed rounded-xl p-5 cursor-pointer transition-colors ${isDocUploading ? "border-primary/40 bg-primary/5 cursor-not-allowed" : "border-border hover:border-primary/40 hover:bg-muted/50"}`}>
+                  {isDocUploading ? (
                     <>
                       <RefreshCw className="w-7 h-7 text-primary animate-spin" />
-                      <span className="text-sm text-primary font-medium">ატვირთვა… {docUpload.progress}%</span>
+                      <span className="text-sm text-primary font-medium">ატვირთვა…</span>
                     </>
                   ) : (
                     <>
@@ -1123,20 +1133,19 @@ export default function ListingCreationWizard() {
                     type="file"
                     accept="application/pdf,image/jpeg,image/png"
                     className="hidden"
-                    disabled={docUpload.isUploading || !createdId}
+                    disabled={isDocUploading || !createdId}
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (file) {
                         e.target.value = "";
-                        pendingDocType.current = newDocType;
-                        await docUpload.uploadFile(file);
+                        await uploadDocumentFile(file, newDocType);
                       }
                     }}
                   />
                 </label>
-                {docUpload.error && (
+                {docUploadError && (
                   <p className="text-xs text-destructive flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" /> {docUpload.error.message}
+                    <AlertCircle className="w-3 h-3" /> {docUploadError}
                   </p>
                 )}
               </Card>

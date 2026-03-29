@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, Button } from "@/components/ui/design-system";
-import { ShieldCheck, ShieldX, Clock, RefreshCw, Search, ExternalLink } from "lucide-react";
+import { ShieldCheck, ShieldX, Clock, RefreshCw, Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface UserRef { id: string; firstName: string | null; lastName: string | null; email: string | null }
@@ -156,24 +156,37 @@ export default function AdminVerification() {
                 </div>
 
                 {/* Document images */}
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {selected.idImageUrl && (
                     <div>
-                      <p className="text-xs font-medium mb-1">📄 ID დოკუმენტი</p>
-                      <a href={selected.idImageUrl} target="_blank" rel="noreferrer"
-                        className="flex items-center gap-1.5 text-xs text-primary hover:underline">
-                        <ExternalLink className="w-3 h-3" /> ნახვა
-                      </a>
+                      <p className="text-xs font-medium mb-1.5">📄 ID დოკუმენტი</p>
+                      <img
+                        src={selected.idImageUrl}
+                        alt="ID Document"
+                        className="w-full rounded-xl border border-border object-contain max-h-48 bg-muted cursor-zoom-in"
+                        onClick={() => {
+                          const w = window.open("", "_blank");
+                          if (w) { w.document.write(`<html><body style="margin:0;background:#000"><img src="${selected.idImageUrl}" style="max-width:100%;max-height:100vh;display:block;margin:auto"></body></html>`); }
+                        }}
+                      />
                     </div>
                   )}
                   {selected.selfieUrl && (
                     <div>
-                      <p className="text-xs font-medium mb-1">🤳 სელფი</p>
-                      <a href={selected.selfieUrl} target="_blank" rel="noreferrer"
-                        className="flex items-center gap-1.5 text-xs text-primary hover:underline">
-                        <ExternalLink className="w-3 h-3" /> ნახვა
-                      </a>
+                      <p className="text-xs font-medium mb-1.5">🤳 სელფი</p>
+                      <img
+                        src={selected.selfieUrl}
+                        alt="Selfie"
+                        className="w-full rounded-xl border border-border object-contain max-h-48 bg-muted cursor-zoom-in"
+                        onClick={() => {
+                          const w = window.open("", "_blank");
+                          if (w) { w.document.write(`<html><body style="margin:0;background:#000"><img src="${selected.selfieUrl}" style="max-width:100%;max-height:100vh;display:block;margin:auto"></body></html>`); }
+                        }}
+                      />
                     </div>
+                  )}
+                  {!selected.idImageUrl && !selected.selfieUrl && (
+                    <p className="text-xs text-muted-foreground">ფოტოები არ არის</p>
                   )}
                 </div>
 
