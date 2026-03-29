@@ -385,10 +385,10 @@ function RestaurantDashboard({ stats }: { stats: StatsType }) {
           color="amber"
         />
         <StatCard
-          label="შენახული მომ."
-          value={stats?.savedSuppliersCount ?? stats?.savedListingCount ?? 0}
-          icon={<TrendingUp className="w-6 h-6" />}
-          href="/listings"
+          label="შენახული"
+          value={(stats?.savedSuppliersCount ?? 0) + (stats?.savedListingCount ?? 0)}
+          icon={<Heart className="w-6 h-6" />}
+          href="/saved"
           color="purple"
         />
         <StatCard
@@ -399,6 +399,61 @@ function RestaurantDashboard({ stats }: { stats: StatsType }) {
           color="emerald"
         />
       </div>
+
+      {/* Recently Saved quick-access */}
+      {(savedItems?.savedSuppliers?.length || savedItems?.savedListings?.length) ? (
+        <Card className="overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-border/60 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Heart className="w-4 h-4 text-rose-500 fill-rose-500" />
+              <h3 className="font-bold text-sm">შენახული</h3>
+            </div>
+            <Link href="/saved">
+              <button className="text-xs text-primary font-semibold hover:underline flex items-center gap-1">
+                ყველა <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </Link>
+          </div>
+          <div className="divide-y divide-border/40">
+            {/* Suppliers first */}
+            {savedItems.savedSuppliers?.slice(0, 2).map(ss => (
+              <Link key={ss.id} href={`/listings?farmerId=${ss.supplierId}`}>
+                <div className="flex items-center gap-3 px-5 py-3 hover:bg-muted/40 transition-colors cursor-pointer group">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-sm shrink-0">
+                    {(ss.supplierName || "?").charAt(0).toUpperCase()}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold truncate">{ss.supplierName || "ფერმერი"}</p>
+                    {ss.farmName && <p className="text-xs text-muted-foreground truncate">{ss.farmName}</p>}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {ss.verificationStatus === "verified" && <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />}
+                    <ChevronRight className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </div>
+                </div>
+              </Link>
+            ))}
+            {/* Then listings */}
+            {savedItems.savedListings?.slice(0, 2).map(sl => (
+              <Link key={sl.id} href={`/listings/${sl.listingId}`}>
+                <div className="flex items-center gap-3 px-5 py-3 hover:bg-muted/40 transition-colors cursor-pointer group">
+                  <div className="w-8 h-8 rounded-lg bg-muted overflow-hidden shrink-0">
+                    {sl.imageUrl
+                      ? <img src={sl.imageUrl} alt={sl.productName} className="w-full h-full object-cover" />
+                      : <div className="w-full h-full flex items-center justify-center text-muted-foreground"><Package className="w-4 h-4" /></div>
+                    }
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold truncate">{sl.productName}</p>
+                    <p className="text-xs text-muted-foreground truncate">{sl.farmerName || "ფერმერი"}{sl.pricePerUnit ? ` · ₾${sl.pricePerUnit}` : ""}</p>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                </div>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       {/* Active Agreements */}
       <ActiveAgreementsSection isFarmer={false} />

@@ -4,7 +4,7 @@ import {
   listingImagesTable, usersTable, farmerProfilesTable, regionsTable,
   verificationRecordsTable,
 } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import {
   GetSavedItemsResponse,
   SaveSupplierParams, SaveSupplierResponse,
@@ -24,7 +24,8 @@ router.get("/saved", async (req: Request, res: Response) => {
   const savedListingRows = await db
     .select()
     .from(savedListingsTable)
-    .where(eq(savedListingsTable.userId, userId));
+    .where(eq(savedListingsTable.userId, userId))
+    .orderBy(desc(savedListingsTable.createdAt));
 
   const savedListingData = await Promise.all(
     savedListingRows.map(async (sl) => {
@@ -53,7 +54,8 @@ router.get("/saved", async (req: Request, res: Response) => {
   const savedSupplierRows = await db
     .select()
     .from(savedSuppliersTable)
-    .where(eq(savedSuppliersTable.userId, userId));
+    .where(eq(savedSuppliersTable.userId, userId))
+    .orderBy(desc(savedSuppliersTable.createdAt));
 
   const savedSupplierData = await Promise.all(
     savedSupplierRows.map(async (ss) => {

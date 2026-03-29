@@ -6,6 +6,7 @@ import type { ListingSummary } from "@workspace/api-client-react";
 import { useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { cn } from "@/components/ui/design-system";
+import { useBehaviorTracker } from "@/hooks/use-behavior-tracker";
 
 export function ListingCard({
   listing,
@@ -19,6 +20,7 @@ export function ListingCard({
     "https://images.unsplash.com/photo-1595856317585-6134a6e3557e?w=800&h=600&fit=crop";
   const { user } = useAuth();
   const [isSaved, setIsSaved] = useState(savedListingIds?.has(listing.id) ?? false);
+  const { track } = useBehaviorTracker();
 
   useEffect(() => {
     if (savedListingIds !== undefined) setIsSaved(savedListingIds.has(listing.id));
@@ -37,6 +39,12 @@ export function ListingCard({
     } else {
       setIsSaved(true);
       saveListing.mutate({ listingId: listing.id }, { onError: () => setIsSaved(false) });
+      track({
+        eventType: "save_listing",
+        listingId: listing.id,
+        categoryId: listing.categoryId,
+        productId: listing.productId ?? undefined,
+      });
     }
   };
 
