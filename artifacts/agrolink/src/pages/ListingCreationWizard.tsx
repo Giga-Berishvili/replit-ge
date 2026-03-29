@@ -96,6 +96,17 @@ const PRODUCTION_OPTIONS = [
   { value: "organic_certified", label: "სერტ. ორგანული" },
 ];
 
+const FEED_OPTIONS = [
+  { value: "grain_fed", label: "🌾 მარცვლით კვება" },
+  { value: "grass_fed", label: "🌿 ბალახით კვება" },
+  { value: "mixed", label: "🔀 შერეული კვება" },
+  { value: "organic", label: "🌱 ორგანული კვება" },
+];
+
+const ANIMAL_CATEGORIES = ["meat", "fish", "dairy", "eggs"];
+const PLANT_CATEGORIES = ["vegetables", "fruits", "herbs", "flowers", "grains", "seedlings"];
+const SPECIALTY_CATEGORIES = ["honey", "wine", "nuts", "mushrooms"];
+
 const UNIT_OPTIONS = ["კგ", "გ", "ც", "ლ", "ყუთი", "კ/კ", "მ²"];
 
 const DOC_TYPE_OPTIONS = [
@@ -789,7 +800,7 @@ export default function ListingCreationWizard() {
                 <div>
                   <label className="text-sm font-semibold mb-2 block">ფასი (₾) *</label>
                   <Input
-                    {...form.register("pricePerUnit")}
+                    {...form.register("pricePerUnit", { valueAsNumber: true })}
                     type="number"
                     step="0.01"
                     placeholder="0.00"
@@ -830,12 +841,12 @@ export default function ListingCreationWizard() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-semibold mb-2 block">მინ. შეკვეთა</label>
-                  <Input {...form.register("minOrderQty")} type="number" placeholder="10" />
+                  <Input {...form.register("minOrderQty", { valueAsNumber: true })} type="number" placeholder="10" />
                   <p className="text-xs text-muted-foreground mt-1">ყველაზე პატარა შეკვეთა</p>
                 </div>
                 <div>
                   <label className="text-sm font-semibold mb-2 block">ხელმისაწვდომი მარაგი</label>
-                  <Input {...form.register("availableStock")} type="number" placeholder="500" />
+                  <Input {...form.register("availableStock", { valueAsNumber: true })} type="number" placeholder="500" />
                   <p className="text-xs text-muted-foreground mt-1">სულ {form.watch("unitType") || "ერთ."}-ში</p>
                 </div>
               </div>
@@ -871,7 +882,7 @@ export default function ListingCreationWizard() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-semibold mb-2 block">რაოდენობა პერიოდზე</label>
-                  <Input {...form.register("supplyQtyPerPeriod")} type="number" placeholder="100" />
+                  <Input {...form.register("supplyQtyPerPeriod", { valueAsNumber: true })} type="number" placeholder="100" />
                 </div>
               </div>
               <div>
@@ -886,43 +897,93 @@ export default function ListingCreationWizard() {
             </div>
           )}
 
-          {/* Step 11: Production Details */}
-          {step === 11 && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-xl font-bold mb-1">წარმოების დეტალები</h2>
-                <p className="text-muted-foreground text-sm">მეტი ინფო ხარისხის შესახებ</p>
-              </div>
-              <div>
-                <label className="text-sm font-semibold mb-3 block">წარმოების ტიპი</label>
-                <div className="flex flex-wrap gap-2">
-                  {PRODUCTION_OPTIONS.map(opt => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => form.setValue("productionType", opt.value as FormData["productionType"])}
-                      className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${
-                        form.watch("productionType") === opt.value
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border hover:border-primary/40"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+          {/* Step 11: Production Details — dynamic by category */}
+          {step === 11 && (() => {
+            const isAnimal = ANIMAL_CATEGORIES.includes(watchedCategoryId || "");
+            const isPlant = PLANT_CATEGORIES.includes(watchedCategoryId || "");
+            return (
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-xl font-bold mb-1">წარმოების დეტალები</h2>
+                  <p className="text-muted-foreground text-sm">
+                    {isAnimal ? "ცხოველის კვება და მოვლა" : isPlant ? "გამოყვანის მეთოდი" : "წარმოების შესახებ"}
+                  </p>
+                </div>
+
+                {/* Animal categories → feed type */}
+                {isAnimal && (
+                  <div>
+                    <label className="text-sm font-semibold mb-3 block">კვების სახეობა</label>
+                    <div className="flex flex-wrap gap-2">
+                      {FEED_OPTIONS.map(opt => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => form.setValue("feedType", opt.value as FormData["feedType"])}
+                          className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${
+                            form.watch("feedType") === opt.value
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border hover:border-primary/40"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-2">რა კვებაზეა გამოყვანილი ცხოველი / თევზი?</p>
+                  </div>
+                )}
+
+                {/* Plant categories → production type (greenhouse/hydroponic etc.) */}
+                {isPlant && (
+                  <div>
+                    <label className="text-sm font-semibold mb-3 block">გამოყვანის მეთოდი</label>
+                    <div className="flex flex-wrap gap-2">
+                      {PRODUCTION_OPTIONS.map(opt => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => form.setValue("productionType", opt.value as FormData["productionType"])}
+                          className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${
+                            form.watch("productionType") === opt.value
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border hover:border-primary/40"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Specialty (wine, honey, nuts, mushrooms) → just notes */}
+                {!isAnimal && !isPlant && (
+                  <div className="bg-muted/50 rounded-xl p-4">
+                    <p className="text-sm text-muted-foreground">ამ კატეგორიისთვის ჩაწერეთ პროდუქციის წარმოების სპეციფიკა ქვემოთ.</p>
+                  </div>
+                )}
+
+                <div>
+                  <label className="text-sm font-semibold mb-2 block">
+                    {isAnimal ? "ჯიში / სხვა ინფო" : isPlant ? "დამატებითი შენიშვნები" : "წარმოების დეტალები"}
+                  </label>
+                  <textarea
+                    {...form.register("productionNotes")}
+                    className="w-full border border-border rounded-xl px-4 py-3 text-sm resize-none bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    rows={4}
+                    placeholder={
+                      isAnimal
+                        ? "მაგ. ქართული ჯიში, ბუნებრივ გარემოში გაზრდილი, ანტიბიოტიკების გარეშე..."
+                        : isPlant
+                        ? "მაგ. სერტიფიცირებული ორგანული, ნაყოფი კრეფილია ხელით..."
+                        : "მაგ. ადგილობრივი ჯიში, ტრადიციული მეთოდი..."
+                    }
+                  />
                 </div>
               </div>
-              <div>
-                <label className="text-sm font-semibold mb-2 block">წარმოების შენიშვნები</label>
-                <textarea
-                  {...form.register("productionNotes")}
-                  className="w-full border border-border rounded-xl px-4 py-3 text-sm resize-none bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
-                  rows={4}
-                  placeholder="მაგ. სერტიფიცირებული ორგანული, ბიოს სტანდარტი..."
-                />
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Step 12: Description */}
           {step === 12 && (

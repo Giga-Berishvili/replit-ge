@@ -405,6 +405,51 @@ export default function ListingDetail() {
                 <p className="text-sm text-muted-foreground">{listing.supplyNotes}</p>
               </Card>
             )}
+
+            {/* Documents */}
+            {listing.documents && listing.documents.length > 0 && (
+              <Card className="p-5">
+                <h4 className="font-semibold mb-3 flex items-center gap-2">
+                  <Info className="w-4 h-4 text-primary" /> ატვირთული დოკუმენტები
+                </h4>
+                <div className="space-y-2">
+                  {listing.documents.map((doc: { id: string; url?: string; fileName?: string; documentType?: string }) => (
+                    <button
+                      key={doc.id}
+                      onClick={() => {
+                        if (!doc.url) return;
+                        const w = window.open("", "_blank");
+                        if (w) {
+                          if (doc.url.startsWith("data:image")) {
+                            w.document.write(`<html><body style="margin:0;background:#000"><img src="${doc.url}" style="max-width:100%;max-height:100vh;display:block;margin:auto"></body></html>`);
+                          } else if (doc.url.startsWith("data:application/pdf")) {
+                            w.document.write(`<html><body style="margin:0;height:100vh"><embed src="${doc.url}" type="application/pdf" width="100%" height="100%"></body></html>`);
+                          } else {
+                            const a = w.document.createElement("a");
+                            a.href = doc.url;
+                            a.download = doc.fileName || "document";
+                            w.document.body.appendChild(a);
+                            a.click();
+                          }
+                        }
+                      }}
+                      className="w-full flex items-center gap-3 p-3 rounded-xl border border-border hover:border-primary/40 hover:bg-muted/50 transition-all text-left"
+                    >
+                      <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                        <AlertCircle className="w-4 h-4 text-primary" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{doc.fileName || "დოკუმენტი"}</p>
+                        {doc.documentType && (
+                          <p className="text-xs text-muted-foreground capitalize">{doc.documentType.replace(/_/g, " ")}</p>
+                        )}
+                      </div>
+                      <span className="text-xs text-primary font-medium shrink-0">გახსნა →</span>
+                    </button>
+                  ))}
+                </div>
+              </Card>
+            )}
           </div>
 
           {/* Action Column */}

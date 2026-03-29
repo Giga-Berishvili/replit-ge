@@ -111,16 +111,38 @@ export default function ChatDetail() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [msgsData?.messages]);
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!params?.id) return;
-    if (pendingAttachment) {
-      sendMessage(msgContent.trim() || pendingAttachment.fileName || "📎 ფაილი", "file", [pendingAttachment]);
-      setPendingAttachment(null);
+    const text = msgContent.trim();
+    if (!text && !pendingAttachment) return;
+
+    if (connected) {
+      if (pendingAttachment) {
+        sendMessage(text || pendingAttachment.fileName || "📎 ფაილი", "file", [pendingAttachment]);
+        setPendingAttachment(null);
+      } else {
+        sendMessage(text);
+      }
       setMsgContent("");
-    } else if (msgContent.trim()) {
-      sendMessage(msgContent.trim());
-      setMsgContent("");
+    } else {
+      // HTTP fallback when WebSocket is not connected
+      try {
+        const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+        const res = await fetch(`${base}/api/conversations/${params.id}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ content: text || (pendingAttachment?.fileName ?? "📎 ფაილი") }),
+        });
+        if (res.ok) {
+          setMsgContent("");
+          setPendingAttachment(null);
+          refetchMessages();
+        }
+      } catch {
+        // silent — WS will retry connection
+      }
     }
   };
 
@@ -400,8 +422,8 @@ export default function ChatDetail() {
             type="submit"
             size="icon"
             className="h-14 w-14 shrink-0 rounded-2xl"
-            disabled={(!msgContent.trim() && !pendingAttachment) || isUploading || !connected}
-            title={!connected ? "კავშირი გაწყვეტილია..." : undefined}
+            disabled={(!msgContent.trim() && !pendingAttachment) || isUploading}
+            title={!connected ? "HTTP-ით გაიგზავნება..." : undefined}
           >
             <Send className={`w-5 h-5 ${!connected ? "opacity-50" : ""}`} />
           </Button>
