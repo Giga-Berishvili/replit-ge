@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useRoute, Link, useLocation } from "wouter";
+import { useRoute, Link } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Card, Button } from "@/components/ui/design-system";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
@@ -12,6 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { AgreementCalendar } from "@/components/shared/AgreementCalendar";
 import ProposalModal from "@/components/shared/ProposalModal";
+import FarmerCounterModal from "@/components/shared/FarmerCounterModal";
 
 const SCHEDULE_LABELS: Record<string, string> = {
   one_time: "ერთჯერადი",
@@ -58,14 +59,23 @@ function DetailRow({ icon: Icon, label, value, iconColor = "text-muted-foregroun
   );
 }
 
+function tryParseCounterNote(note: string | null | undefined): Record<string, string> | null {
+  if (!note) return null;
+  try {
+    const parsed = JSON.parse(note);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export default function ContractDetail() {
   const [, params] = useRoute("/contracts/:id");
   const { userProfile, isLoading: isAuthLoading } = useAuthGuard(true);
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [, setLocation] = useLocation();
-  const [counterNote, setCounterNote] = useState("");
-  const [showCounterForm, setShowCounterForm] = useState(false);
+  const [showCounterModal, setShowCounterModal] = useState(false);
   const [showReviseModal, setShowReviseModal] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
@@ -74,17 +84,15 @@ export default function ContractDetail() {
   });
   const contractAction = useContractAction();
 
-  const doAction = (act: "accepted" | "rejected" | "revision_requested", note?: string) => {
+  const doAction = (act: "accepted" | "rejected") => {
     if (!params?.id) return;
     setActionLoading(act);
     contractAction.mutate(
-      { contractId: params.id, data: { action: act, note } },
+      { contractId: params.id, data: { action: act } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetContractQueryKey(params.id!) });
-          toast({ title: act === "accepted" ? "შეთავაზება მიღებულია!" : act === "rejected" ? "უარყოფილია" : "ცვლილება გაიგზავნა" });
-          setShowCounterForm(false);
-          setCounterNote("");
+          toast({ title: act === "accepted" ? "შეთავაზება მიღებულია!" : "უარყოფილია" });
           setActionLoading(null);
         },
         onError: () => { setActionLoading(null); toast({ title: "შეცდომა", variant: "destructive" }); },
@@ -121,6 +129,34 @@ export default function ContractDetail() {
     ? (parseFloat(contract.quantity) * parseFloat(contract.pricePerUnit)).toFixed(2)
     : null;
 
+  const parsedCounterNote = tryParseCounterNote(contract.farmerCounterNote);
+
+  const reviseInitialValues = parsedCounterNote
+    ? {
+        productName: parsedCounterNote.productName || contract.productName || "",
+        quantity: parsedCounterNote.quantity || contract.quantity || "",
+        unit: parsedCounterNote.unit || contract.unit || "კგ",
+        pricePerUnit: parsedCounterNote.pricePerUnit || contract.pricePerUnit || "",
+        deliveryStartDate: parsedCounterNote.deliveryStartDate || contract.deliveryStartDate || "",
+        deliverySchedule: parsedCounterNote.deliverySchedule || contract.deliverySchedule || "",
+        deliveryLocation: parsedCounterNote.deliveryLocation || contract.deliveryLocation || "",
+        paymentTerms: parsedCounterNote.paymentTerms || contract.paymentTerms || "",
+        breachHandling: parsedCounterNote.breachHandling || contract.breachHandling || "",
+        specialNotes: parsedCounterNote.specialNotes || contract.specialNotes || "",
+      }
+    : {
+        productName: contract.productName || "",
+        quantity: contract.quantity || "",
+        unit: contract.unit || "კგ",
+        pricePerUnit: contract.pricePerUnit || "",
+        deliveryStartDate: contract.deliveryStartDate || "",
+        deliverySchedule: contract.deliverySchedule || "",
+        deliveryLocation: contract.deliveryLocation || "",
+        paymentTerms: contract.paymentTerms || "",
+        breachHandling: contract.breachHandling || "",
+        specialNotes: contract.specialNotes || "",
+      };
+
   return (
     <AppLayout>
       <PageTransition className="max-w-2xl mx-auto">
@@ -132,9 +168,7 @@ export default function ContractDetail() {
           </Link>
           <div className="flex-1">
             <h1 className="text-2xl font-bold">შეთავაზება</h1>
-            <p className="text-sm text-muted-foreground">
-              {contract.productName || "—"}
-            </p>
+            <p className="text-sm text-muted-foreground">{contract.productName || "—"}</p>
           </div>
           <div className={`px-3 py-1 rounded-full text-xs font-semibold ${statusInfo.bg} ${statusInfo.color}`}>
             {statusInfo.label}
@@ -153,21 +187,73 @@ export default function ContractDetail() {
             </div>
           )}
 
-          {/* Farmer counter note */}
-          {contract.farmerCounterNote && contract.status === "revision_requested" && (
+          {/* Farmer counter note — shown to buyer when revision is requested */}
+          {contract.farmerCounterNote && contract.status === "revision_requested" && isBuyer && (
             <Card className="bg-amber-50 border-amber-200 p-4">
-              <p className="text-xs font-bold uppercase tracking-wide text-amber-700 mb-1">ფერმერის კომენტარი</p>
-              <p className="text-sm text-amber-900">{contract.farmerCounterNote}</p>
-              {isBuyer && (
-                <Button className="mt-3" size="sm" onClick={() => setShowReviseModal(true)}>
-                  <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
-                  შეთავაზების განახლება
-                </Button>
+              <p className="text-xs font-bold uppercase tracking-wide text-amber-700 mb-2">ფერმერის კონტრ-შეთავაზება</p>
+              {parsedCounterNote ? (
+                <div className="space-y-1.5 text-sm text-amber-900">
+                  {parsedCounterNote.productName && parsedCounterNote.productName !== contract.productName && (
+                    <div className="flex justify-between">
+                      <span className="text-amber-700 font-medium">პროდუქტი</span>
+                      <span>{parsedCounterNote.productName}</span>
+                    </div>
+                  )}
+                  {parsedCounterNote.quantity && parsedCounterNote.quantity !== contract.quantity && (
+                    <div className="flex justify-between">
+                      <span className="text-amber-700 font-medium">რაოდენობა</span>
+                      <span>{parsedCounterNote.quantity} {parsedCounterNote.unit || contract.unit}</span>
+                    </div>
+                  )}
+                  {parsedCounterNote.pricePerUnit && parsedCounterNote.pricePerUnit !== contract.pricePerUnit && (
+                    <div className="flex justify-between">
+                      <span className="text-amber-700 font-medium">ფასი</span>
+                      <span className="font-bold">{parsedCounterNote.pricePerUnit}₾ / {parsedCounterNote.unit || contract.unit}</span>
+                    </div>
+                  )}
+                  {parsedCounterNote.deliverySchedule && parsedCounterNote.deliverySchedule !== contract.deliverySchedule && (
+                    <div className="flex justify-between">
+                      <span className="text-amber-700 font-medium">სიხშირე</span>
+                      <span>{SCHEDULE_LABELS[parsedCounterNote.deliverySchedule] || parsedCounterNote.deliverySchedule}</span>
+                    </div>
+                  )}
+                  {parsedCounterNote.deliveryLocation && parsedCounterNote.deliveryLocation !== contract.deliveryLocation && (
+                    <div className="flex justify-between">
+                      <span className="text-amber-700 font-medium">მისამართი</span>
+                      <span>{parsedCounterNote.deliveryLocation}</span>
+                    </div>
+                  )}
+                  {parsedCounterNote.paymentTerms && parsedCounterNote.paymentTerms !== contract.paymentTerms && (
+                    <div className="flex justify-between">
+                      <span className="text-amber-700 font-medium">გადახდა</span>
+                      <span>{PAYMENT_LABELS[parsedCounterNote.paymentTerms] || parsedCounterNote.paymentTerms}</span>
+                    </div>
+                  )}
+                  {parsedCounterNote.specialNotes && (
+                    <div className="pt-1 text-xs border-t border-amber-200 text-amber-800">
+                      <span className="font-medium">შენიშვნა: </span>{parsedCounterNote.specialNotes}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-amber-900">{contract.farmerCounterNote}</p>
               )}
+              <Button className="mt-3" size="sm" onClick={() => setShowReviseModal(true)}>
+                <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+                შეთავაზების განახლება
+              </Button>
             </Card>
           )}
 
-          {/* Details */}
+          {/* Revision requested — shown to farmer (their own counter) */}
+          {contract.status === "revision_requested" && isFarmer && (
+            <Card className="bg-amber-50 border-amber-200 p-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-amber-700 mb-1">თქვენი კონტრ-შეთავაზება გაიგზავნა</p>
+              <p className="text-sm text-amber-900">მოლოდინია მყიდველის პასუხი.</p>
+            </Card>
+          )}
+
+          {/* Details Card */}
           <Card className="divide-y divide-border">
             <DetailRow
               icon={Package}
@@ -248,67 +334,41 @@ export default function ContractDetail() {
           {/* Farmer Actions */}
           {isFarmer && contract.status === "sent_to_farmer" && (
             <Card className="p-4">
-              <p className="text-sm font-semibold mb-3">
-                {showCounterForm ? "რა ცვლილება გსურთ?" : "შეთავაზებაზე პასუხი"}
-              </p>
-              {showCounterForm ? (
-                <>
-                  <textarea
-                    value={counterNote}
-                    onChange={e => setCounterNote(e.target.value)}
-                    placeholder="მაგ. ფასი 2₾-ს ნაცვლად 1.80₾ გვინდა, ან კვირაში 2-ჯერ მიწოდება..."
-                    rows={3}
-                    className="w-full border border-border rounded-xl py-2.5 px-4 text-sm bg-background resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 mb-3"
-                  />
-                  <div className="flex gap-2">
-                    <Button variant="outline" className="flex-1" onClick={() => { setShowCounterForm(false); setCounterNote(""); }}>
-                      გაუქმება
-                    </Button>
-                    <Button
-                      className="flex-1 bg-amber-500 hover:bg-amber-600"
-                      onClick={() => doAction("revision_requested", counterNote)}
-                      disabled={!counterNote.trim() || actionLoading !== null}
-                    >
-                      {actionLoading === "revision_requested" ? <Loader2 className="w-4 h-4 animate-spin" /> : "გაგზავნა"}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <div className="flex gap-2 flex-wrap">
-                  <Button
-                    className="flex-1 bg-emerald-600 hover:bg-emerald-700"
-                    onClick={() => doAction("accepted")}
-                    disabled={actionLoading !== null}
-                  >
-                    {actionLoading === "accepted" ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <CheckCircle2 className="w-4 h-4 mr-1.5" />}
-                    მიღება
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="flex-1 border-amber-300 text-amber-700 hover:bg-amber-50"
-                    onClick={() => setShowCounterForm(true)}
-                    disabled={actionLoading !== null}
-                  >
-                    <RotateCcw className="w-4 h-4 mr-1.5" />
-                    კონტრ-შეთავაზება
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="border-red-300 text-red-600 hover:bg-red-50"
-                    onClick={() => doAction("rejected")}
-                    disabled={actionLoading !== null}
-                  >
-                    {actionLoading === "rejected" ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
-                  </Button>
-                </div>
-              )}
+              <p className="text-sm font-semibold mb-3">შეთავაზებაზე პასუხი</p>
+              <div className="flex gap-2 flex-wrap">
+                <Button
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                  onClick={() => doAction("accepted")}
+                  disabled={actionLoading !== null}
+                >
+                  {actionLoading === "accepted" ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <CheckCircle2 className="w-4 h-4 mr-1.5" />}
+                  მიღება
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1 border-amber-300 text-amber-700 hover:bg-amber-50"
+                  onClick={() => setShowCounterModal(true)}
+                  disabled={actionLoading !== null}
+                >
+                  <RotateCcw className="w-4 h-4 mr-1.5" />
+                  კონტრ-შეთავაზება
+                </Button>
+                <Button
+                  variant="outline"
+                  className="border-red-300 text-red-600 hover:bg-red-50"
+                  onClick={() => doAction("rejected")}
+                  disabled={actionLoading !== null}
+                >
+                  {actionLoading === "rejected" ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
+                </Button>
+              </div>
             </Card>
           )}
 
           {/* Buyer final approval */}
           {isBuyer && contract.status === "farmer_accepted" && (
             <Card className="p-4 bg-emerald-50 border-emerald-200">
-              <p className="text-sm font-semibold text-emerald-800 mb-3">ფერმერმა მიიღო შეთავაზება!</p>
+              <p className="text-sm font-semibold text-emerald-800 mb-1">ფერმერმა მიიღო შეთავაზება!</p>
               <p className="text-xs text-emerald-700 mb-3">დაადასტურეთ საბოლოო შეთანხმება მიწოდების კალენდარის გასააქტიურებლად.</p>
               <div className="flex gap-2">
                 <Button
@@ -342,11 +402,11 @@ export default function ContractDetail() {
         </div>
       </PageTransition>
 
-      {showReviseModal && (
-        <ProposalModal
-          conversationId={contract.conversationId}
-          existingContractId={contract.id}
-          initialValues={{
+      {/* Farmer counter modal */}
+      {showCounterModal && (
+        <FarmerCounterModal
+          contractId={params?.id || ""}
+          currentValues={{
             productName: contract.productName || "",
             quantity: contract.quantity || "",
             unit: contract.unit || "კგ",
@@ -358,6 +418,20 @@ export default function ContractDetail() {
             breachHandling: contract.breachHandling || "",
             specialNotes: contract.specialNotes || "",
           }}
+          onClose={() => setShowCounterModal(false)}
+          onSuccess={() => {
+            toast({ title: "კონტრ-შეთავაზება გაიგზავნა!" });
+            queryClient.invalidateQueries({ queryKey: getGetContractQueryKey(params?.id || "") });
+          }}
+        />
+      )}
+
+      {/* Buyer revise modal — pre-filled with farmer's proposed values */}
+      {showReviseModal && (
+        <ProposalModal
+          conversationId={contract.conversationId}
+          existingContractId={contract.id}
+          initialValues={reviseInitialValues}
           onClose={() => setShowReviseModal(false)}
           onProposalCreated={() => {
             setShowReviseModal(false);

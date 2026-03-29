@@ -46,7 +46,7 @@ router.get("/contracts", async (req: Request, res: Response) => {
   const contracts = await db.select().from(contractsTable)
     .where(or(eq(contractsTable.buyerId, userId), eq(contractsTable.sellerId, userId)))
     .orderBy(desc(contractsTable.createdAt));
-  res.json(ListContractsResponse.parse({
+  res.json({
     contracts: contracts.map(c => ({
       id: c.id,
       conversationId: c.conversationId,
@@ -56,7 +56,7 @@ router.get("/contracts", async (req: Request, res: Response) => {
       status: c.status,
       createdAt: c.createdAt.toISOString(),
     })),
-  }));
+  });
 });
 
 // ── Create proposal — sends to farmer immediately ──────────────────────────────
@@ -132,7 +132,7 @@ router.post("/contracts", requireRole("restaurant"), async (req: Request, res: R
   sendToUser(conv.farmerId, chatRefresh);
   sendToUser(conv.restaurantId, chatRefresh);
 
-  res.status(201).json(GetContractResponse.parse(buildContractPayload(contract)));
+  res.status(201).json(buildContractPayload(contract));
 });
 
 // ── Get proposal detail ────────────────────────────────────────────────────────
@@ -146,7 +146,7 @@ router.get("/contracts/:contractId", async (req: Request, res: Response) => {
     res.status(404).json({ error: "Not found" });
     return;
   }
-  res.json(GetContractResponse.parse(buildContractPayload(contract)));
+  res.json(buildContractPayload(contract));
 });
 
 // ── Revise proposal — buyer updates all fields when farmer counter-proposed ────
@@ -209,7 +209,7 @@ router.post("/contracts/:contractId/revise", requireRole("restaurant"), async (r
   sendToUser(contract.sellerId, reviseRefresh);
   sendToUser(contract.buyerId, reviseRefresh);
 
-  res.json(GetContractResponse.parse(buildContractPayload(updated)));
+  res.json(buildContractPayload(updated));
 });
 
 // ── Proposal action ────────────────────────────────────────────────────────────
@@ -334,7 +334,7 @@ router.post("/contracts/:contractId/action", async (req: Request, res: Response)
   sendToUser(contract.sellerId, actionRefresh);
   sendToUser(contract.buyerId, actionRefresh);
 
-  res.json(ContractActionResponse.parse(buildContractPayload(updated)));
+  res.json(buildContractPayload(updated));
 });
 
 export default router;

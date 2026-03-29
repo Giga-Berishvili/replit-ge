@@ -258,12 +258,6 @@ export default function ProposalModal({
                 <Label required>მიწოდების სიხშირე</Label>
                 <SelectInput value={form.deliverySchedule} onChange={set("deliverySchedule")} options={SCHEDULE_OPTIONS} />
               </div>
-              {form.deliverySchedule === "custom" && (
-                <div>
-                  <Label>სიხშირის აღწერა</Label>
-                  <FieldInput value={form.deliveryLocation} onChange={() => {}} placeholder="მაგ. ყოველ 10 დღეში" />
-                </div>
-              )}
               <div>
                 <Label>მიწოდების მისამართი</Label>
                 <FieldInput value={form.deliveryLocation} onChange={set("deliveryLocation")} placeholder="მაგ. თბილისი, ვაჟა-ფშაველა 56" />

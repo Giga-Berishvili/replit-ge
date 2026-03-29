@@ -1,0 +1,87 @@
+Implement the following system enhancements together:
+
+1. Smart Onboarding Suggestions
+2. Chat Quick Actions
+3. Notifications System
+4. Full Multi-language Support
+
+==================================================
+1. SMART ONBOARDING
+==================================================
+
+- guide users step-by-step
+- show suggestions:
+  - add profile photo
+  - complete verification
+  - add better product images
+  - improve description
+- show progress % (profile completeness)
+- use friendly, simple language
+- especially optimized for low-tech users
+
+==================================================
+2. CHAT QUICK ACTIONS
+==================================================
+
+Inside chat add:
+- "Create Contract"
+- "Send Offer"
+- "Request Details"
+- "Propose Delivery Terms"
+
+Requirements:
+- visible but not intrusive
+- context-aware suggestions
+- quick action buttons above input field
+
+==================================================
+3. NOTIFICATIONS SYSTEM
+==================================================
+
+Create real-time notifications:
+
+Events:
+- new message
+- contract update
+- new inquiry
+- listing interaction
+- verification update
+
+Features:
+- notification center
+- unread counter
+- toast notifications
+- mobile-friendly
+
+Database:
+notifications table
+
+==================================================
+4. MULTI-LANGUAGE SYSTEM (FULL)
+==================================================
+
+Requirements:
+- Georgian (default)
+- English
+
+Architecture:
+- i18n system
+- translation files (JSON)
+- dynamic switching
+- persistent language preference
+
+Rules:
+- no hardcoded text
+- all UI text translatable
+- support future languages
+
+==================================================
+GENERAL REQUIREMENTS
+==================================================
+
+- keep UI clean and minimal
+- avoid clutter
+- ensure mobile-first UX
+- maintain consistency across all features
+
+The system should feel unified, simple, and intelligent.
