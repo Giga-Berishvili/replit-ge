@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useRoute, useLocation } from "wouter";
+import { useRoute, useLocation, Link } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Button, Card, Badge } from "@/components/ui/design-system";
 import {
@@ -16,7 +16,7 @@ import { useAuthGuard } from "@/hooks/use-auth-guard";
 import {
   MapPin, Package, ShieldCheck, Truck, MessageSquare, ArrowLeft,
   TrendingUp, TrendingDown, Minus, RefreshCw, Leaf, ChevronLeft, ChevronRight,
-  Star, Calendar, Info, AlertCircle, PenLine, Heart
+  Star, Calendar, Info, AlertCircle, PenLine, Heart, ExternalLink
 } from "lucide-react";
 import { format } from "date-fns";
 import { StarRatingForm } from "@/components/shared/StarRatingForm";
@@ -490,26 +490,31 @@ export default function ListingDetail() {
                     მომწოდებელი
                   </span>
                   <div className="flex items-center gap-4 mb-4">
-                    <div className="w-14 h-14 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xl shrink-0 overflow-hidden">
-                      {listing.farmerProfileImageUrl ? (
-                        <img src={listing.farmerProfileImageUrl} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        listing.farmerName?.charAt(0) || "F"
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-lg">{listing.farmerName || "ფერმერი"}</p>
-                      {listing.farmName && (
-                        <p className="text-sm text-muted-foreground">{listing.farmName}</p>
-                      )}
-                      {listing.farmerVerified ? (
-                        <span className="flex items-center gap-1 text-sm font-semibold text-primary mt-0.5">
-                          <ShieldCheck className="w-4 h-4" /> ვერიფიცირებული
-                        </span>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">ვერ არის ვერიფიცირებული</span>
-                      )}
-                    </div>
+                    <Link href={`/users/${listing.farmerId}`} className="flex items-center gap-4 flex-1 min-w-0 group cursor-pointer">
+                      <div className="w-14 h-14 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xl shrink-0 overflow-hidden group-hover:ring-2 group-hover:ring-primary/40 transition-all">
+                        {listing.farmerProfileImageUrl ? (
+                          <img src={listing.farmerProfileImageUrl} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          listing.farmerName?.charAt(0) || "F"
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-bold text-lg group-hover:text-primary transition-colors">{listing.farmerName || "ფერმერი"}</p>
+                          <ExternalLink className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
+                        </div>
+                        {listing.farmName && (
+                          <p className="text-sm text-muted-foreground">{listing.farmName}</p>
+                        )}
+                        {listing.farmerVerified ? (
+                          <span className="flex items-center gap-1 text-sm font-semibold text-primary mt-0.5">
+                            <ShieldCheck className="w-4 h-4" /> ვერიფიცირებული
+                          </span>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">ვერ არის ვერიფიცირებული</span>
+                        )}
+                      </div>
+                    </Link>
                     {isRestaurant && (
                       <button
                         onClick={handleSaveSupplier}
