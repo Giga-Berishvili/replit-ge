@@ -18,6 +18,7 @@ import PublicProfile from "@/pages/PublicProfile";
 import FarmerOnboarding from "@/pages/FarmerOnboarding";
 import RestaurantOnboarding from "@/pages/RestaurantOnboarding";
 import VerificationCenter from "@/pages/VerificationCenter";
+import MobileVerificationUpload from "@/pages/MobileVerificationUpload";
 import ListingCreationWizard from "@/pages/ListingCreationWizard";
 import MyListings from "@/pages/MyListings";
 import Contracts from "@/pages/Contracts";
@@ -48,6 +49,7 @@ function Router() {
       <Route path="/" component={Landing} />
       <Route path="/listings" component={Listings} />
       <Route path="/users/:userId" component={PublicProfile} />
+      <Route path="/verify-mobile/:token" component={MobileVerificationUpload} />
 
       {/* Auth-required routes */}
       <Route path="/role-select" component={RoleSelect} />

@@ -1,15 +1,19 @@
-import { useState } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Card, Button } from "@/components/ui/design-system";
-import { Input, Label } from "@/components/ui/design-system";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useGetVerificationStatus, useSubmitVerification } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { ShieldCheck, ShieldAlert, ShieldX, Clock, Upload, CheckCircle2, AlertCircle } from "lucide-react";
-import { motion } from "framer-motion";
+import { useUpload } from "@workspace/object-storage-web";
+import QRCode from "react-qr-code";
+import {
+  ShieldCheck, ShieldAlert, ShieldX, Clock, Upload, CheckCircle2,
+  AlertCircle, Laptop, QrCode, Camera, FileImage, X, RefreshCw,
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 
 const STATUS_CONFIG = {
   not_started: {
@@ -56,14 +60,314 @@ const STATUS_CONFIG = {
   },
 };
 
+function FileUploadZone({
+  label,
+  hint,
+  accept,
+  previewUrl,
+  isUploading,
+  onFileSelect,
+  onClear,
+}: {
+  label: string;
+  hint: string;
+  accept?: string;
+  previewUrl: string | null;
+  isUploading: boolean;
+  onFileSelect: (file: File) => void;
+  onClear: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-semibold text-foreground">{label}</p>
+      {previewUrl ? (
+        <div className="relative group rounded-xl overflow-hidden border border-border bg-muted aspect-video flex items-center justify-center">
+          <img src={previewUrl} alt={label} className="object-contain max-h-48 w-full" />
+          <button
+            onClick={onClear}
+            className="absolute top-2 right-2 bg-black/60 hover:bg-black/80 text-white rounded-full p-1 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+          <div className="absolute bottom-2 left-2 bg-green-500 text-white text-xs px-2 py-1 rounded-full flex items-center gap-1">
+            <CheckCircle2 className="w-3 h-3" /> მზადაა
+          </div>
+        </div>
+      ) : (
+        <button
+          onClick={() => inputRef.current?.click()}
+          disabled={isUploading}
+          className="w-full border-2 border-dashed border-border hover:border-primary/50 rounded-xl p-6 flex flex-col items-center gap-3 transition-colors bg-muted/30 hover:bg-muted/60 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {isUploading ? (
+            <>
+              <RefreshCw className="w-8 h-8 text-primary animate-spin" />
+              <span className="text-sm text-muted-foreground">იტვირთება...</span>
+            </>
+          ) : (
+            <>
+              <FileImage className="w-8 h-8 text-muted-foreground" />
+              <div className="text-center">
+                <p className="text-sm font-medium text-foreground">ფაილის ასარჩევად დაჭირეთ</p>
+                <p className="text-xs text-muted-foreground mt-1">{hint}</p>
+              </div>
+            </>
+          )}
+        </button>
+      )}
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept ?? "image/*"}
+        className="hidden"
+        onChange={e => {
+          const file = e.target.files?.[0];
+          if (file) onFileSelect(file);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}
+
+function DesktopUploadTab({
+  onSubmit,
+  isSubmitting,
+}: {
+  onSubmit: (idImageUrl: string, selfieUrl: string) => void;
+  isSubmitting: boolean;
+}) {
+  const [idImageUrl, setIdImageUrl] = useState<string | null>(null);
+  const [selfieUrl, setSelfieUrl] = useState<string | null>(null);
+  const [idPreview, setIdPreview] = useState<string | null>(null);
+  const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
+
+  const idUpload = useUpload({
+    onSuccess: r => {
+      const url = `/api/storage${r.objectPath}`;
+      setIdImageUrl(url);
+    },
+  });
+  const selfieUpload = useUpload({
+    onSuccess: r => {
+      const url = `/api/storage${r.objectPath}`;
+      setSelfieUrl(url);
+    },
+  });
+
+  async function handleIdFile(file: File) {
+    const preview = URL.createObjectURL(file);
+    setIdPreview(preview);
+    await idUpload.uploadFile(file);
+  }
+
+  async function handleSelfieFile(file: File) {
+    const preview = URL.createObjectURL(file);
+    setSelfiePreview(preview);
+    await selfieUpload.uploadFile(file);
+  }
+
+  const canSubmit = !!idImageUrl && !!selfieUrl && !isSubmitting;
+
+  return (
+    <div className="space-y-5">
+      <FileUploadZone
+        label="📄 პირადობის დოკუმენტი"
+        hint="JPG, PNG · პასპორტი ან პირადობის მოწმობა"
+        previewUrl={idPreview}
+        isUploading={idUpload.isUploading}
+        onFileSelect={handleIdFile}
+        onClear={() => { setIdImageUrl(null); setIdPreview(null); }}
+      />
+      <FileUploadZone
+        label="🤳 სელფი"
+        hint="JPG, PNG · სახე + დოკუმენტი ერთ ფოტოში"
+        previewUrl={selfiePreview}
+        isUploading={selfieUpload.isUploading}
+        onFileSelect={handleSelfieFile}
+        onClear={() => { setSelfieUrl(null); setSelfiePreview(null); }}
+      />
+      <div className="bg-muted/50 rounded-xl p-4">
+        <h4 className="text-sm font-semibold mb-2">მოთხოვნები:</h4>
+        <ul className="text-xs text-muted-foreground space-y-1">
+          <li>• ფოტო უნდა იყოს ნათელი და წამკითხავი</li>
+          <li>• სელფიზე სახე და დოკუმენტი ერთდროულად უნდა ჩანდეს</li>
+          <li>• ფაილის ფორმატი: JPG ან PNG</li>
+        </ul>
+      </div>
+      <Button
+        onClick={() => idImageUrl && selfieUrl && onSubmit(idImageUrl, selfieUrl)}
+        disabled={!canSubmit}
+        isLoading={isSubmitting}
+        className="w-full"
+      >
+        გაგზავნა გადამოწმებისთვის
+      </Button>
+    </div>
+  );
+}
+
+function QrCodeTab({
+  onSubmit,
+  isSubmitting,
+}: {
+  onSubmit: (idImageUrl: string, selfieUrl: string) => void;
+  isSubmitting: boolean;
+}) {
+  const [token, setToken] = useState<string | null>(null);
+  const [mobileUrl, setMobileUrl] = useState<string | null>(null);
+  const [sessionStatus, setSessionStatus] = useState<{
+    status: "pending" | "partial" | "complete";
+    idImageUrl: string | null;
+    selfieUrl: string | null;
+  } | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const hasSubmitted = useRef(false);
+
+  const stopPolling = useCallback(() => {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  }, []);
+
+  const pollSession = useCallback(async (tok: string) => {
+    try {
+      const res = await fetch(`/api/verification/mobile-session/${tok}`);
+      if (!res.ok) {
+        stopPolling();
+        setSessionError("სესია ვადაგასულია. გთხოვთ, განაახლეთ QR კოდი.");
+        return;
+      }
+      const data = await res.json();
+      setSessionStatus(data);
+      if (data.status === "complete" && !hasSubmitted.current) {
+        stopPolling();
+        hasSubmitted.current = true;
+        onSubmit(data.idImageUrl, data.selfieUrl);
+      }
+    } catch {
+      stopPolling();
+      setSessionError("კავშირის შეცდომა.");
+    }
+  }, [onSubmit, stopPolling]);
+
+  async function createSession() {
+    setIsCreating(true);
+    setSessionError(null);
+    hasSubmitted.current = false;
+    try {
+      const res = await fetch("/api/verification/mobile-session", { method: "POST" });
+      if (!res.ok) throw new Error("Failed to create session");
+      const data = await res.json();
+      setToken(data.token);
+      const base = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
+      const url = `${window.location.origin}${base}/verify-mobile/${data.token}`;
+      setMobileUrl(url);
+      setSessionStatus({ status: "pending", idImageUrl: null, selfieUrl: null });
+
+      pollRef.current = setInterval(() => pollSession(data.token), 3000);
+    } catch {
+      setSessionError("სესიის შექმნა ვერ მოხერხდა.");
+    } finally {
+      setIsCreating(false);
+    }
+  }
+
+  useEffect(() => () => stopPolling(), [stopPolling]);
+
+  if (!token) {
+    return (
+      <div className="flex flex-col items-center gap-6 py-4">
+        <div className="text-center space-y-2">
+          <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto">
+            <QrCode className="w-8 h-8 text-primary" />
+          </div>
+          <h4 className="font-semibold">მობილურით ატვირთვა</h4>
+          <p className="text-sm text-muted-foreground max-w-xs">
+            დააჭირეთ ქვემოთ, გამოჩნდება QR კოდი. დაასკანერეთ მობილურით — გაიხსნება კამერა ფოტოების გადასაღებად.
+          </p>
+        </div>
+        {sessionError && (
+          <p className="text-sm text-destructive text-center">{sessionError}</p>
+        )}
+        <Button onClick={createSession} disabled={isCreating} isLoading={isCreating} className="w-full">
+          <QrCode className="w-4 h-4 mr-2" />
+          QR კოდის გენერირება
+        </Button>
+      </div>
+    );
+  }
+
+  const idDone = !!sessionStatus?.idImageUrl;
+  const selfieDone = !!sessionStatus?.selfieUrl;
+
+  return (
+    <div className="flex flex-col items-center gap-5">
+      {sessionError ? (
+        <div className="w-full space-y-3 text-center">
+          <p className="text-sm text-destructive">{sessionError}</p>
+          <Button variant="outline" onClick={() => { setToken(null); setMobileUrl(null); setSessionStatus(null); createSession(); }}>
+            <RefreshCw className="w-4 h-4 mr-2" /> ახალი QR კოდი
+          </Button>
+        </div>
+      ) : (
+        <>
+          <div className="text-center space-y-1">
+            <p className="text-sm font-semibold">დაასკანერეთ QR კოდი</p>
+            <p className="text-xs text-muted-foreground">კოდი 30 წუთის განმავლობაში მოქმედებს</p>
+          </div>
+
+          {mobileUrl && (
+            <div className="bg-white p-4 rounded-2xl border border-border shadow-sm">
+              <QRCode value={mobileUrl} size={200} />
+            </div>
+          )}
+
+          <div className="w-full space-y-2">
+            <p className="text-xs text-muted-foreground text-center mb-3">მობილურზე ატვირთვის სტატუსი:</p>
+            <div className="flex gap-3">
+              <div className={`flex-1 rounded-xl p-3 flex items-center gap-2 border transition-colors ${idDone ? "bg-green-50 border-green-200" : "bg-muted/50 border-border"}`}>
+                {idDone ? <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" /> : <RefreshCw className="w-4 h-4 text-muted-foreground animate-spin shrink-0" />}
+                <span className="text-xs font-medium">{idDone ? "ID ✓" : "ID — ველოდები"}</span>
+              </div>
+              <div className={`flex-1 rounded-xl p-3 flex items-center gap-2 border transition-colors ${selfieDone ? "bg-green-50 border-green-200" : "bg-muted/50 border-border"}`}>
+                {selfieDone ? <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" /> : <RefreshCw className="w-4 h-4 text-muted-foreground animate-spin shrink-0" />}
+                <span className="text-xs font-medium">{selfieDone ? "სელფი ✓" : "სელფი — ველოდები"}</span>
+              </div>
+            </div>
+          </div>
+
+          {sessionStatus?.status === "complete" && (
+            <div className="w-full bg-green-50 border border-green-200 rounded-xl p-4 text-center">
+              <CheckCircle2 className="w-8 h-8 text-green-600 mx-auto mb-2" />
+              <p className="text-sm font-semibold text-green-800">ფოტოები მიღებულია! ვაგზავნით...</p>
+            </div>
+          )}
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => { stopPolling(); setToken(null); setMobileUrl(null); setSessionStatus(null); createSession(); }}
+          >
+            <RefreshCw className="w-3 h-3 mr-1.5" /> ახალი QR კოდი
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function VerificationCenter() {
   const { isLoading: isAuthLoading } = useAuthGuard(true);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-
-  const [idImageUrl, setIdImageUrl] = useState("");
-  const [selfieUrl, setSelfieUrl] = useState("");
+  const [activeTab, setActiveTab] = useState<"desktop" | "qr">("desktop");
 
   const { data: status, isLoading: isStatusLoading } = useGetVerificationStatus();
   const submit = useSubmitVerification();
@@ -71,19 +375,15 @@ export default function VerificationCenter() {
   const statusKey = (status?.status ?? "not_started") as keyof typeof STATUS_CONFIG;
   const config = STATUS_CONFIG[statusKey] ?? STATUS_CONFIG.not_started;
   const Icon = config.icon;
-
-  const canSubmit = idImageUrl.trim().length > 0 && selfieUrl.trim().length > 0;
   const canResubmit = ["not_started", "failed", "retry_required"].includes(statusKey);
 
-  function handleSubmit() {
+  function handleSubmit(idImageUrl: string, selfieUrl: string) {
     submit.mutate(
-      { data: { idImageUrl: idImageUrl || undefined, selfieUrl: selfieUrl || undefined } },
+      { data: { idImageUrl, selfieUrl } },
       {
         onSuccess: () => {
           toast({ title: "დოკუმენტები გაგზავნილია!", description: "გადამოწმება 1–3 სამუშაო დღეს მოითხოვს." });
           queryClient.invalidateQueries({ queryKey: ["/api/verification/status"] });
-          setIdImageUrl("");
-          setSelfieUrl("");
         },
         onError: () => {
           toast({ title: "შეცდომა", description: "გაგზავნა ვერ მოხერხდა. სცადეთ თავიდან.", variant: "destructive" });
@@ -165,53 +465,47 @@ export default function VerificationCenter() {
           </ol>
         </Card>
 
-        {/* Upload form */}
+        {/* Upload section */}
         {canResubmit && (
           <Card className="p-6">
             <h3 className="font-bold mb-5 flex items-center gap-2">
               <Upload className="w-5 h-5 text-primary" />
               დოკუმენტების ატვირთვა
             </h3>
-            <div className="space-y-5">
-              <div>
-                <Label className="text-base font-semibold mb-2 block">პირადობის დოკუმენტის ფოტო URL</Label>
-                <Input
-                  value={idImageUrl}
-                  onChange={e => setIdImageUrl(e.target.value)}
-                  placeholder="https://... (პასპორტი ან პირადობის მოწმობა)"
-                  className="text-base h-12"
-                />
-                <p className="text-xs text-muted-foreground mt-1.5">
-                  ატვირთეთ ფოტო ნებისმიერ image hosting სერვისზე და ჩაწერეთ URL
-                </p>
-              </div>
-              <div>
-                <Label className="text-base font-semibold mb-2 block">სელფის ფოტო URL</Label>
-                <Input
-                  value={selfieUrl}
-                  onChange={e => setSelfieUrl(e.target.value)}
-                  placeholder="https://... (სელფი დოკუმენტთან ერთად)"
-                  className="text-base h-12"
-                />
-              </div>
-              <div className="bg-muted/50 rounded-xl p-4">
-                <h4 className="text-sm font-semibold mb-2">მოთხოვნები:</h4>
-                <ul className="text-xs text-muted-foreground space-y-1">
-                  <li>• ფოტო უნდა იყოს ნათელი და წამკითხავი</li>
-                  <li>• სელფიზე სახე და დოკუმენტი ერთდროულად უნდა ჩანდეს</li>
-                  <li>• მინიმალური გარჩევადობა: 800x600 პიქსელი</li>
-                  <li>• ფაილის ფორმატი: JPG ან PNG</li>
-                </ul>
-              </div>
-              <Button
-                onClick={handleSubmit}
-                disabled={!canSubmit || submit.isPending}
-                isLoading={submit.isPending}
-                className="w-full"
+
+            {/* Tab switcher */}
+            <div className="flex gap-2 mb-6 bg-muted/50 p-1 rounded-xl">
+              <button
+                onClick={() => setActiveTab("desktop")}
+                className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg text-sm font-medium transition-all ${activeTab === "desktop" ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
               >
-                გაგზავნა გადამოწმებისთვის
-              </Button>
+                <Laptop className="w-4 h-4" />
+                კომპიუტერიდან
+              </button>
+              <button
+                onClick={() => setActiveTab("qr")}
+                className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg text-sm font-medium transition-all ${activeTab === "qr" ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                <Camera className="w-4 h-4" />
+                QR კოდი / მობილური
+              </button>
             </div>
+
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.15 }}
+              >
+                {activeTab === "desktop" ? (
+                  <DesktopUploadTab onSubmit={handleSubmit} isSubmitting={submit.isPending} />
+                ) : (
+                  <QrCodeTab onSubmit={handleSubmit} isSubmitting={submit.isPending} />
+                )}
+              </motion.div>
+            </AnimatePresence>
           </Card>
         )}
 

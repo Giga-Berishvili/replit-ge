@@ -56,7 +56,9 @@ artifacts-monorepo/
 - **Contracts** — AI-assisted contract workflow (no emojis in contract text)
 - **Reviews** — Rating and review system
 - **Notifications** — In-app notifications panel
-- **Verification** — KYC verification center
+- **Verification** — KYC verification center with dual-mode upload:
+  - **Desktop mode**: Direct file upload from computer using presigned URL storage
+  - **QR code / mobile mode**: Generates a 30-min QR code; scanning opens `/verify-mobile/:token` (public route, no auth) where the user can take photos with camera or upload from gallery; desktop polls the session and auto-submits when both photos are ready
 - **Market Prices** — Reference price data
 - **Admin panel** — `/admin` — Demo mode toggle, subscription price editor, user/listing moderation nav
 - **Admin listings moderation** — `/admin/listings` — Full listing management: approve pending listings, set moderation status (active/flagged/under_review/removed), add admin notes
@@ -86,7 +88,7 @@ artifacts-monorepo/
 - `reviews` — Ratings/reviews
 - `notifications` — In-app notifications
 - `market` — Market price reference
-- `verification` — KYC records
+- `verification` — KYC records + `verification_mobile_sessions` (token-based mobile upload sessions, 30-min TTL)
 - `uploads` — File upload tracking
 
 ## Important Notes

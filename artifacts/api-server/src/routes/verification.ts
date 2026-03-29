@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { db, verificationRecordsTable, verificationAppealsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, verificationRecordsTable, verificationAppealsTable, verificationMobileSessionsTable } from "@workspace/db";
+import { eq, and, gt } from "drizzle-orm";
 import {
   GetVerificationStatusResponse, SubmitVerificationBody, SubmitVerificationResponse,
   CreateVerificationAppealBody, CreateVerificationAppealResponse,
@@ -104,6 +104,86 @@ router.post("/verification/appeal", async (req: Request, res: Response) => {
     status: appeal.status,
     createdAt: appeal.createdAt.toISOString(),
   }));
+});
+
+// ── Mobile session endpoints ──
+
+// POST /api/verification/mobile-session — create a QR-linked upload session (requires desktop auth)
+router.post("/verification/mobile-session", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  // Expire any existing session for this user
+  await db.delete(verificationMobileSessionsTable)
+    .where(eq(verificationMobileSessionsTable.userId, req.user.id));
+
+  const token = crypto.randomBytes(32).toString("hex");
+  const expiresAt = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes
+
+  await db.insert(verificationMobileSessionsTable).values({
+    token,
+    userId: req.user.id,
+    status: "pending",
+    expiresAt,
+  });
+
+  res.json({ token, expiresAt: expiresAt.toISOString() });
+});
+
+// GET /api/verification/mobile-session/:token — poll session status (no auth, token is the credential)
+router.get("/verification/mobile-session/:token", async (req: Request, res: Response) => {
+  const { token } = req.params;
+  const [session] = await db.select().from(verificationMobileSessionsTable).where(
+    and(
+      eq(verificationMobileSessionsTable.token, token),
+      gt(verificationMobileSessionsTable.expiresAt, new Date()),
+    )
+  );
+  if (!session) {
+    res.status(404).json({ error: "Session not found or expired" });
+    return;
+  }
+  res.json({
+    status: session.status,
+    idImageUrl: session.idImageUrl ?? null,
+    selfieUrl: session.selfieUrl ?? null,
+    expiresAt: session.expiresAt.toISOString(),
+  });
+});
+
+// PATCH /api/verification/mobile-session/:token — mobile device uploads image URLs
+router.patch("/verification/mobile-session/:token", async (req: Request, res: Response) => {
+  const { token } = req.params;
+  const { idImageUrl, selfieUrl } = req.body as { idImageUrl?: string; selfieUrl?: string };
+
+  const [session] = await db.select().from(verificationMobileSessionsTable).where(
+    and(
+      eq(verificationMobileSessionsTable.token, token),
+      gt(verificationMobileSessionsTable.expiresAt, new Date()),
+    )
+  );
+  if (!session) {
+    res.status(404).json({ error: "Session not found or expired" });
+    return;
+  }
+
+  const newIdImageUrl = idImageUrl ?? session.idImageUrl ?? null;
+  const newSelfieUrl = selfieUrl ?? session.selfieUrl ?? null;
+  const newStatus = newIdImageUrl && newSelfieUrl ? "complete" : newIdImageUrl || newSelfieUrl ? "partial" : "pending";
+
+  const [updated] = await db.update(verificationMobileSessionsTable).set({
+    idImageUrl: newIdImageUrl ?? undefined,
+    selfieUrl: newSelfieUrl ?? undefined,
+    status: newStatus as "pending" | "partial" | "complete",
+    updatedAt: new Date(),
+  }).where(eq(verificationMobileSessionsTable.token, token)).returning();
+
+  res.json({
+    status: updated.status,
+    idImageUrl: updated.idImageUrl ?? null,
+    selfieUrl: updated.selfieUrl ?? null,
+  });
 });
 
 export default router;
