@@ -909,6 +909,9 @@ export default function ListingCreationWizard() {
                       {ref.avgPrice && <span className="ml-2 text-amber-600">(საშ. ₾{ref.avgPrice})</span>}
                     </p>
                     <p className="text-xs text-amber-600 mt-1">წყარო: {ref.dataSource || "AgroLink Georgia"}{ref.validFrom ? ` · ${new Date(ref.validFrom).toLocaleDateString("ka-GE")}` : ""}</p>
+                    <p className="text-xs text-amber-500/80 mt-1.5 border-t border-amber-200 pt-1.5">
+                      ინდიკატური მიმართულება — არ წარმოადგენს გარანტირებულ ფასს.
+                    </p>
                   </div>
                 );
               })()}

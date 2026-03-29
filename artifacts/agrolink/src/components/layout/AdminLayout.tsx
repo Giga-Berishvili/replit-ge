@@ -5,7 +5,7 @@ import { AppLayout } from "./AppLayout";
 import {
   ShieldAlert, Users, Package, Flag, MessageSquare,
   ShieldCheck, Database, Settings, BarChart3,
-  Menu, X, ChevronRight, Star,
+  Menu, X, ChevronRight, Star, TrendingUp,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -16,6 +16,7 @@ const NAV_ITEMS = [
   { href: "/admin/verification", icon: ShieldCheck, label: "ვერიფიკაცია" },
   { href: "/admin/reports", icon: Flag, label: "მოხსენებები" },
   { href: "/admin/reviews", icon: Star, label: "შეფასებები" },
+  { href: "/admin/market-prices", icon: TrendingUp, label: "საბაზრო ფასები" },
   { href: "/admin/database", icon: Database, label: "მონაცემთა ბაზა" },
   { href: "/admin/settings", icon: Settings, label: "პარამეტრები" },
 ];

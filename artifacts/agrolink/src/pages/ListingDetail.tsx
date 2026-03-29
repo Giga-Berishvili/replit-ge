@@ -200,6 +200,9 @@ function MarketPriceBlock({
           წყარო: {marketRef.dataSource}
         </p>
       )}
+      <p className="text-xs text-muted-foreground/60 mt-2 pt-2 border-t border-black/5 leading-relaxed">
+        ეს არის ინდიკატური საბაზრო მითითება და არ წარმოადგენს გარანტირებულ ფასს.
+      </p>
     </div>
   );
 }

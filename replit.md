@@ -98,6 +98,7 @@ artifacts-monorepo/
 - `verification` — KYC records + `verification_mobile_sessions` (token-based mobile upload sessions, 30-min TTL)
 - `uploads` — File upload tracking
 - `supplier_reliability_metrics` — Cached supplier reliability scores (composite 0-100, with sub-scores per dimension)
+- `price_references` — Market price intelligence: min/avg/max per product+category+region+unit, seeded with 29 entries covering all major Georgian agri products; supports national and regional pricing
 
 ## Important Notes
 

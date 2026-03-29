@@ -190,21 +190,34 @@ async function buildListingDetail(listingId: string, userId?: string) {
 
   let marketPriceRef = null;
   if (listing.productId || listing.categoryId) {
-    const priceRefs = await db.select().from(priceReferencesTable)
-      .where(listing.productId ? eq(priceReferencesTable.productId, listing.productId) : eq(priceReferencesTable.categoryId, listing.categoryId))
-      .limit(1);
-    if (priceRefs[0]) {
+    // Priority: product+region > product national > category+region > category national
+    const allRefs = await db.select().from(priceReferencesTable)
+      .where(
+        listing.productId
+          ? eq(priceReferencesTable.productId, listing.productId)
+          : eq(priceReferencesTable.categoryId, listing.categoryId!)
+      );
+
+    const pick = (
+      allRefs.find(r => listing.productId && r.productId === listing.productId && r.regionId === listing.regionId) ??
+      allRefs.find(r => listing.productId && r.productId === listing.productId && !r.regionId) ??
+      allRefs.find(r => r.categoryId === listing.categoryId && r.regionId === listing.regionId) ??
+      allRefs.find(r => r.categoryId === listing.categoryId && !r.regionId) ??
+      allRefs[0]
+    );
+
+    if (pick) {
       marketPriceRef = {
-        id: priceRefs[0].id,
-        productId: priceRefs[0].productId ?? null,
-        categoryId: priceRefs[0].categoryId ?? null,
-        regionId: priceRefs[0].regionId ?? null,
-        unit: priceRefs[0].unit,
-        minPrice: priceRefs[0].minPrice.toString(),
-        maxPrice: priceRefs[0].maxPrice.toString(),
-        avgPrice: priceRefs[0].avgPrice.toString(),
-        dataSource: priceRefs[0].dataSource ?? null,
-        validFrom: priceRefs[0].validFrom.toISOString(),
+        id: pick.id,
+        productId: pick.productId ?? null,
+        categoryId: pick.categoryId ?? null,
+        regionId: pick.regionId ?? null,
+        unit: pick.unit,
+        minPrice: pick.minPrice.toString(),
+        maxPrice: pick.maxPrice.toString(),
+        avgPrice: pick.avgPrice.toString(),
+        dataSource: pick.dataSource ?? null,
+        validFrom: pick.validFrom.toISOString(),
       };
     }
   }
