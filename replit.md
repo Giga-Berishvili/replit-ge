@@ -53,7 +53,7 @@ artifacts-monorepo/
 - **Listing wizard** — 15-step creation wizard; supports edit mode (pre-populates from existing listing)
 - **Messaging** — In-app chat between farmers and businesses
 - **Post-chat ratings** — Star rating form appears in ChatDetail for eligible farmer-business pairs
-- **Contracts** — AI-assisted contract workflow (no emojis in contract text)
+- **Contracts** — Full AI contract workflow: natural language → Claude Sonnet analyzes → Georgian law-compliant HTML contract → professional A4-format document with legal articles, parties table, and signature blocks. Warns on illegal clauses. Includes print/send flow and AI disclaimer. Uses Replit AI Integrations (Anthropic/Claude Sonnet).
 - **Reviews** — Rating and review system
 - **Notifications** — In-app notifications panel
 - **Verification** — KYC verification center with dual-mode upload:
