@@ -122,24 +122,26 @@ router.post("/listings", requireRole("farmer"), async (req: Request, res: Respon
     return;
   }
   const d = parsed.data;
+  // Sanitize: empty strings become undefined so optional FK columns get NULL, not a bad FK value
+  const orNull = (v: string | undefined) => (v && v.trim() !== "" ? v : undefined);
   const [listing] = await db.insert(listingsTable).values({
     id: crypto.randomUUID(),
     farmerId: req.user.id,
     categoryId: d.categoryId,
     productName: d.productName,
-    productId: d.productId,
-    variety: d.variety,
-    description: d.description,
-    regionId: d.regionId,
-    municipality: d.municipality,
+    productId: orNull(d.productId),
+    variety: orNull(d.variety),
+    description: orNull(d.description),
+    regionId: orNull(d.regionId),
+    municipality: orNull(d.municipality),
     pricePerUnit: numericStr(d.pricePerUnit),
-    unitType: d.unitType,
+    unitType: orNull(d.unitType),
     minOrderQty: numericStr(d.minOrderQty),
     availableStock: numericStr(d.availableStock),
     priceNegotiable: d.priceNegotiable,
     supplyQtyPerPeriod: numericStr(d.supplyQtyPerPeriod),
-    supplyNotes: d.supplyNotes,
-    productionNotes: d.productionNotes,
+    supplyNotes: orNull(d.supplyNotes),
+    productionNotes: orNull(d.productionNotes),
     deliveryRegions: d.deliveryRegions,
     ...castListingEnums(d as Record<string, unknown>),
     status: "draft",
@@ -293,22 +295,23 @@ router.put("/listings/:listingId", requireRole("farmer"), async (req: Request, r
     return;
   }
   const upd = body.data;
+  const orNull2 = (v: string | undefined) => (v && v.trim() !== "" ? v : undefined);
   await db.update(listingsTable).set({
     categoryId: upd.categoryId,
     productName: upd.productName,
-    productId: upd.productId,
-    variety: upd.variety,
-    description: upd.description,
-    regionId: upd.regionId,
-    municipality: upd.municipality,
+    productId: orNull2(upd.productId),
+    variety: orNull2(upd.variety),
+    description: orNull2(upd.description),
+    regionId: orNull2(upd.regionId),
+    municipality: orNull2(upd.municipality),
     pricePerUnit: numericStr(upd.pricePerUnit),
-    unitType: upd.unitType,
+    unitType: orNull2(upd.unitType),
     minOrderQty: numericStr(upd.minOrderQty),
     availableStock: numericStr(upd.availableStock),
     priceNegotiable: upd.priceNegotiable,
     supplyQtyPerPeriod: numericStr(upd.supplyQtyPerPeriod),
-    supplyNotes: upd.supplyNotes,
-    productionNotes: upd.productionNotes,
+    supplyNotes: orNull2(upd.supplyNotes),
+    productionNotes: orNull2(upd.productionNotes),
     deliveryRegions: upd.deliveryRegions,
     ...castListingEnums(upd as Record<string, unknown>),
     updatedAt: new Date(),
@@ -429,16 +432,17 @@ router.patch("/listings/:listingId/draft", requireRole("farmer"), async (req: Re
   const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, params.data.listingId));
   if (!existing || existing.farmerId !== req.user.id) { res.status(403).json({ error: "Forbidden" }); return; }
   const upd = body.data;
+  const orNullDraft = (v: string | undefined) => (v && v.trim() !== "" ? v : undefined);
   const updateSet: Record<string, unknown> = { updatedAt: new Date() };
   if (upd.categoryId !== undefined) updateSet.categoryId = upd.categoryId;
   if (upd.productName !== undefined) updateSet.productName = upd.productName;
-  if (upd.productId !== undefined) updateSet.productId = upd.productId;
-  if (upd.variety !== undefined) updateSet.variety = upd.variety;
-  if (upd.description !== undefined) updateSet.description = upd.description;
-  if (upd.regionId !== undefined) updateSet.regionId = upd.regionId;
-  if (upd.municipality !== undefined) updateSet.municipality = upd.municipality;
+  if (upd.productId !== undefined) updateSet.productId = orNullDraft(upd.productId);
+  if (upd.variety !== undefined) updateSet.variety = orNullDraft(upd.variety);
+  if (upd.description !== undefined) updateSet.description = orNullDraft(upd.description);
+  if (upd.regionId !== undefined) updateSet.regionId = orNullDraft(upd.regionId);
+  if (upd.municipality !== undefined) updateSet.municipality = orNullDraft(upd.municipality);
   if (upd.pricePerUnit !== undefined) updateSet.pricePerUnit = numericStr(upd.pricePerUnit);
-  if (upd.unitType !== undefined) updateSet.unitType = upd.unitType;
+  if (upd.unitType !== undefined) updateSet.unitType = orNullDraft(upd.unitType);
   if (upd.minOrderQty !== undefined) updateSet.minOrderQty = numericStr(upd.minOrderQty);
   if (upd.availableStock !== undefined) updateSet.availableStock = numericStr(upd.availableStock);
   if (upd.priceNegotiable !== undefined) updateSet.priceNegotiable = upd.priceNegotiable;
