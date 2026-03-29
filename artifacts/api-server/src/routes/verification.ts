@@ -2,7 +2,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { db, verificationRecordsTable, verificationAppealsTable, verificationMobileSessionsTable } from "@workspace/db";
 import { eq, and, gt } from "drizzle-orm";
 import {
-  GetVerificationStatusResponse, SubmitVerificationBody, SubmitVerificationResponse,
+  GetVerificationStatusResponse, SubmitVerificationResponse,
   CreateVerificationAppealBody, CreateVerificationAppealResponse,
 } from "@workspace/api-zod";
 import { kycProvider } from "../kyc/index";
@@ -15,6 +15,10 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 function bufferToDataUrl(buf: Buffer, mimeType: string): string {
   return `data:${mimeType};base64,${buf.toString("base64")}`;
 }
+
+// In-memory store: userId → pending verification images
+// Cleared after successful submit. Survives across multiple uploads (last upload wins per type).
+const pendingVerificationUploads = new Map<string, { idImageUrl?: string; selfieUrl?: string }>();
 
 router.get("/verification/status", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) {
@@ -34,20 +38,50 @@ router.get("/verification/status", async (req: Request, res: Response) => {
   }));
 });
 
+// POST /api/verification/submit
+// Accepts optional { sessionToken } for QR/mobile flow.
+// For desktop flow, reads images from pendingVerificationUploads (set during upload-image).
 router.post("/verification/submit", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
-  const parsed = SubmitVerificationBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Invalid data" });
+
+  let idImageUrl: string | null = null;
+  let selfieUrl: string | null = null;
+
+  const { sessionToken } = req.body as { sessionToken?: string };
+
+  if (sessionToken) {
+    // QR/mobile flow: read images from the mobile session
+    const [session] = await db.select().from(verificationMobileSessionsTable).where(
+      and(
+        eq(verificationMobileSessionsTable.token, sessionToken),
+        gt(verificationMobileSessionsTable.expiresAt, new Date()),
+      )
+    );
+    if (!session || session.userId !== req.user.id) {
+      res.status(400).json({ error: "Invalid or expired mobile session" });
+      return;
+    }
+    idImageUrl = session.idImageUrl ?? null;
+    selfieUrl = session.selfieUrl ?? null;
+  } else {
+    // Desktop flow: read from in-memory pending store
+    const pending = pendingVerificationUploads.get(req.user.id);
+    idImageUrl = pending?.idImageUrl ?? null;
+    selfieUrl = pending?.selfieUrl ?? null;
+  }
+
+  if (!idImageUrl || !selfieUrl) {
+    res.status(400).json({ error: "Both ID photo and selfie are required. Please upload both images first." });
     return;
   }
+
   const kycResult = await kycProvider.submit({
     userId: req.user.id,
-    idImageUrl: parsed.data.idImageUrl,
-    selfieUrl: parsed.data.selfieUrl,
+    idImageUrl,
+    selfieUrl,
   });
 
   const [existing] = await db.select().from(verificationRecordsTable).where(eq(verificationRecordsTable.userId, req.user.id));
@@ -55,8 +89,8 @@ router.post("/verification/submit", async (req: Request, res: Response) => {
   if (existing) {
     [record] = await db.update(verificationRecordsTable).set({
       status: kycResult.status,
-      idImageUrl: parsed.data.idImageUrl ?? existing.idImageUrl,
-      selfieUrl: parsed.data.selfieUrl ?? existing.selfieUrl,
+      idImageUrl,
+      selfieUrl,
       rejectionReason: kycResult.rejectionReason ?? null,
       updatedAt: new Date(),
     }).where(eq(verificationRecordsTable.userId, req.user.id)).returning();
@@ -65,11 +99,15 @@ router.post("/verification/submit", async (req: Request, res: Response) => {
       id: crypto.randomUUID(),
       userId: req.user.id,
       status: kycResult.status,
-      idImageUrl: parsed.data.idImageUrl,
-      selfieUrl: parsed.data.selfieUrl,
+      idImageUrl,
+      selfieUrl,
       rejectionReason: kycResult.rejectionReason ?? null,
     }).returning();
   }
+
+  // Clean up pending uploads for this user
+  pendingVerificationUploads.delete(req.user.id);
+
   res.json(SubmitVerificationResponse.parse({
     id: record.id,
     status: record.status,
@@ -158,7 +196,8 @@ router.get("/verification/mobile-session/:token", async (req: Request, res: Resp
   });
 });
 
-// POST /api/verification/upload-image — desktop authenticated file upload (returns data URL)
+// POST /api/verification/upload-image — desktop authenticated file upload
+// Stores image server-side; returns { type, done } without sending base64 back to client.
 router.post("/verification/upload-image", upload.single("file"), async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) {
     res.status(401).json({ error: "Unauthorized" });
@@ -168,9 +207,22 @@ router.post("/verification/upload-image", upload.single("file"), async (req: Req
     res.status(400).json({ error: "No file uploaded" });
     return;
   }
+  const type = (req.body as { type?: string }).type;
+  if (!type || !["id", "selfie"].includes(type)) {
+    res.status(400).json({ error: "Missing type (id or selfie)" });
+    return;
+  }
   const mime = req.file.mimetype || "image/jpeg";
   const url = bufferToDataUrl(req.file.buffer, mime);
-  res.json({ url });
+  const userId = req.user.id;
+  const existing = pendingVerificationUploads.get(userId) ?? {};
+  if (type === "id") {
+    pendingVerificationUploads.set(userId, { ...existing, idImageUrl: url });
+  } else {
+    pendingVerificationUploads.set(userId, { ...existing, selfieUrl: url });
+  }
+  const updated = pendingVerificationUploads.get(userId)!;
+  res.json({ type, done: true, idDone: !!updated.idImageUrl, selfieDone: !!updated.selfieUrl });
 });
 
 // POST /api/verification/mobile-session/:token/upload-image — mobile token-auth file upload

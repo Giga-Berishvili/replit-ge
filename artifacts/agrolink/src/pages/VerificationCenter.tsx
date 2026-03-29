@@ -4,7 +4,7 @@ import { useAuthGuard } from "@/hooks/use-auth-guard";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Card, Button } from "@/components/ui/design-system";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { useGetVerificationStatus, useSubmitVerification } from "@workspace/api-client-react";
+import { useGetVerificationStatus } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import QRCode from "react-qr-code";
@@ -135,38 +135,38 @@ function DesktopUploadTab({
   onSubmit,
   isSubmitting,
 }: {
-  onSubmit: (idImageUrl: string, selfieUrl: string) => void;
+  onSubmit: () => void;
   isSubmitting: boolean;
 }) {
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-  const [idImageUrl, setIdImageUrl] = useState<string | null>(null);
-  const [selfieUrl, setSelfieUrl] = useState<string | null>(null);
+  const [idDone, setIdDone] = useState(false);
+  const [selfieDone, setSelfieDone] = useState(false);
   const [idPreview, setIdPreview] = useState<string | null>(null);
   const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
   const [idUploading, setIdUploading] = useState(false);
   const [selfieUploading, setSelfieUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  async function uploadVerificationFile(file: File): Promise<string> {
+  async function uploadVerificationFile(file: File, type: "id" | "selfie"): Promise<void> {
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("type", type);
     const res = await fetch(`${base}/api/verification/upload-image`, {
       method: "POST",
       credentials: "include",
       body: formData,
     });
     if (!res.ok) throw new Error("Upload failed");
-    const data = await res.json();
-    return data.url as string;
   }
 
   async function handleIdFile(file: File) {
     setIdUploading(true);
     setUploadError(null);
     setIdPreview(URL.createObjectURL(file));
+    setIdDone(false);
     try {
-      const url = await uploadVerificationFile(file);
-      setIdImageUrl(url);
+      await uploadVerificationFile(file, "id");
+      setIdDone(true);
     } catch {
       setUploadError("ფოტოს ატვირთვა ვერ მოხერხდა. სცადეთ თავიდან.");
       setIdPreview(null);
@@ -179,9 +179,10 @@ function DesktopUploadTab({
     setSelfieUploading(true);
     setUploadError(null);
     setSelfiePreview(URL.createObjectURL(file));
+    setSelfieDone(false);
     try {
-      const url = await uploadVerificationFile(file);
-      setSelfieUrl(url);
+      await uploadVerificationFile(file, "selfie");
+      setSelfieDone(true);
     } catch {
       setUploadError("ფოტოს ატვირთვა ვერ მოხერხდა. სცადეთ თავიდან.");
       setSelfiePreview(null);
@@ -190,7 +191,7 @@ function DesktopUploadTab({
     }
   }
 
-  const canSubmit = !!idImageUrl && !!selfieUrl && !isSubmitting;
+  const canSubmit = idDone && selfieDone && !isSubmitting;
 
   return (
     <div className="space-y-5">
@@ -200,7 +201,7 @@ function DesktopUploadTab({
         previewUrl={idPreview}
         isUploading={idUploading}
         onFileSelect={handleIdFile}
-        onClear={() => { setIdImageUrl(null); setIdPreview(null); }}
+        onClear={() => { setIdDone(false); setIdPreview(null); }}
       />
       <FileUploadZone
         label="🤳 სელფი"
@@ -208,7 +209,7 @@ function DesktopUploadTab({
         previewUrl={selfiePreview}
         isUploading={selfieUploading}
         onFileSelect={handleSelfieFile}
-        onClear={() => { setSelfieUrl(null); setSelfiePreview(null); }}
+        onClear={() => { setSelfieDone(false); setSelfiePreview(null); }}
       />
       {uploadError && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-3 flex items-center gap-2">
@@ -225,7 +226,7 @@ function DesktopUploadTab({
         </ul>
       </div>
       <Button
-        onClick={() => idImageUrl && selfieUrl && onSubmit(idImageUrl, selfieUrl)}
+        onClick={onSubmit}
         disabled={!canSubmit}
         isLoading={isSubmitting}
         className="w-full"
@@ -240,7 +241,7 @@ function QrCodeTab({
   onSubmit,
   isSubmitting,
 }: {
-  onSubmit: (idImageUrl: string, selfieUrl: string) => void;
+  onSubmit: (sessionToken: string) => void;
   isSubmitting: boolean;
 }) {
   const [token, setToken] = useState<string | null>(null);
@@ -275,7 +276,7 @@ function QrCodeTab({
       if (data.status === "complete" && !hasSubmitted.current) {
         stopPolling();
         hasSubmitted.current = true;
-        onSubmit(data.idImageUrl, data.selfieUrl);
+        onSubmit(tok);
       }
     } catch {
       stopPolling();
@@ -397,26 +398,36 @@ export default function VerificationCenter() {
   const [activeTab, setActiveTab] = useState<"desktop" | "qr">("desktop");
 
   const { data: status, isLoading: isStatusLoading } = useGetVerificationStatus();
-  const submit = useSubmitVerification();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const statusKey = (status?.status ?? "not_started") as keyof typeof STATUS_CONFIG;
   const config = STATUS_CONFIG[statusKey] ?? STATUS_CONFIG.not_started;
   const Icon = config.icon;
   const canResubmit = ["not_started", "failed", "retry_required"].includes(statusKey);
 
-  function handleSubmit(idImageUrl: string, selfieUrl: string) {
-    submit.mutate(
-      { data: { idImageUrl, selfieUrl } },
-      {
-        onSuccess: () => {
-          toast({ title: "დოკუმენტები გაგზავნილია!", description: "გადამოწმება 1–3 სამუშაო დღეს მოითხოვს." });
-          queryClient.invalidateQueries({ queryKey: ["/api/verification/status"] });
-        },
-        onError: () => {
-          toast({ title: "შეცდომა", description: "გაგზავნა ვერ მოხერხდა. სცადეთ თავიდან.", variant: "destructive" });
-        },
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+  async function handleSubmit(options: { sessionToken?: string } = {}) {
+    setIsSubmitting(true);
+    try {
+      const res = await fetch(`${base}/api/verification/submit`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(options),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error((errData as { error?: string }).error || "Submit failed");
       }
-    );
+      toast({ title: "დოკუმენტები გაგზავნილია!", description: "გადამოწმება 1–3 სამუშაო დღეს მოითხოვს." });
+      queryClient.invalidateQueries({ queryKey: ["/api/verification/status"] });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "გაგზავნა ვერ მოხერხდა.";
+      toast({ title: "შეცდომა", description: msg, variant: "destructive" });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   if (isAuthLoading || isStatusLoading) {
@@ -527,9 +538,9 @@ export default function VerificationCenter() {
                 transition={{ duration: 0.15 }}
               >
                 {activeTab === "desktop" ? (
-                  <DesktopUploadTab onSubmit={handleSubmit} isSubmitting={submit.isPending} />
+                  <DesktopUploadTab onSubmit={() => handleSubmit()} isSubmitting={isSubmitting} />
                 ) : (
-                  <QrCodeTab onSubmit={handleSubmit} isSubmitting={submit.isPending} />
+                  <QrCodeTab onSubmit={(tok) => handleSubmit({ sessionToken: tok })} isSubmitting={isSubmitting} />
                 )}
               </motion.div>
             </AnimatePresence>
