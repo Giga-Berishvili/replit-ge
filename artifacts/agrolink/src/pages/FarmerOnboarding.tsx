@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -15,7 +15,8 @@ import {
   useListRegions,
   useListMunicipalities,
 } from "@workspace/api-client-react";
-import { useState } from "react";
+import { useUpload } from "@workspace/object-storage-web";
+import { Camera, Loader2, User } from "lucide-react";
 
 const STEPS = [
   { id: "personal", label: "პირადი ინფორმაცია" },
@@ -96,6 +97,9 @@ export default function FarmerOnboarding() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [step, setStep] = useState(0);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
   const { data: regions } = useListRegions();
   const { data: existingProfile } = useGetFarmerProfile({ query: { enabled: !!userProfile } });
@@ -111,6 +115,26 @@ export default function FarmerOnboarding() {
   });
 
   const { watch, setValue, register, trigger, formState: { errors } } = form;
+
+  const photoUpload = useUpload({
+    onSuccess: (response) => {
+      const imageUrl = `${base}/api/storage${response.objectPath}`;
+      form.setValue("profileImageUrl", imageUrl);
+      setUploadingPhoto(false);
+      toast({ title: "ფოტო ატვირთულია!" });
+    },
+    onError: () => {
+      setUploadingPhoto(false);
+      toast({ title: "ფოტოს ატვირთვა ვერ მოხერხდა", variant: "destructive" });
+    },
+  });
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    photoUpload.uploadFile(file);
+  };
   const values = watch();
 
   const { data: municipalities } = useListMunicipalities(values.regionId ?? "", {
@@ -322,18 +346,61 @@ export default function FarmerOnboarding() {
             />
           </div>
           <div>
-            <Label className="text-base font-semibold mb-2 block">პროფილის ფოტოს URL</Label>
-            <Input
-              {...register("profileImageUrl")}
-              placeholder="https://..."
-              className="text-base h-12"
+            <Label className="text-base font-semibold mb-3 block">პროფილის ფოტო</Label>
+            <div className="flex items-center gap-5">
+              <div className="relative shrink-0">
+                {values.profileImageUrl ? (
+                  <img
+                    src={values.profileImageUrl}
+                    alt="პროფილი"
+                    className="w-24 h-24 rounded-full object-cover border-2 border-border"
+                  />
+                ) : (
+                  <div className="w-24 h-24 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                    <User className="w-10 h-10" />
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={uploadingPhoto}
+                  className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity"
+                >
+                  {uploadingPhoto ? <Loader2 className="w-5 h-5 text-white animate-spin" /> : <Camera className="w-5 h-5 text-white" />}
+                </button>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={uploadingPhoto}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-input bg-background hover:bg-muted transition-colors text-sm font-medium disabled:opacity-50"
+                >
+                  {uploadingPhoto ? (
+                    <><Loader2 className="w-4 h-4 animate-spin" /> ატვირთვა...</>
+                  ) : (
+                    <><Camera className="w-4 h-4" /> {values.profileImageUrl ? "ფოტოს შეცვლა" : "ფოტოს ატვირთვა"}</>
+                  )}
+                </button>
+                <p className="text-xs text-muted-foreground mt-2">JPG, PNG ან WebP · მაქს. 5MB</p>
+                {values.profileImageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => form.setValue("profileImageUrl", "")}
+                    className="text-xs text-destructive hover:underline mt-1"
+                  >
+                    ფოტოს წაშლა
+                  </button>
+                )}
+              </div>
+            </div>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handlePhotoChange}
             />
-            {errors.profileImageUrl && (
-              <p className="text-sm text-red-500 mt-1.5">{errors.profileImageUrl.message}</p>
-            )}
-            <p className="text-xs text-muted-foreground mt-1.5">
-              ატვირთეთ ფოტო სურათის ჰოსტინგ სერვისზე და ჩაწერეთ URL (სრულად ცარიელი დატოვეთ გამოტოვებისთვის)
-            </p>
           </div>
         </div>
       )}

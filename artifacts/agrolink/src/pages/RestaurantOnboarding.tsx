@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -13,6 +13,8 @@ import {
   useUpsertRestaurantProfile,
   useListRegions,
 } from "@workspace/api-client-react";
+import { useUpload } from "@workspace/object-storage-web";
+import { Building2, Camera, Loader2 } from "lucide-react";
 
 const STEPS = [
   { id: "contact", label: "საკონტაქტო ინფორმაცია" },
@@ -86,6 +88,9 @@ export default function RestaurantOnboarding() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [step, setStep] = useState(0);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
   const { data: regions } = useListRegions();
   const { data: existingProfile } = useGetRestaurantProfile({ query: { enabled: !!userProfile } });
@@ -102,6 +107,26 @@ export default function RestaurantOnboarding() {
 
   const { watch, setValue, register, trigger, formState: { errors } } = form;
   const values = watch();
+
+  const logoUpload = useUpload({
+    onSuccess: (response) => {
+      const imageUrl = `${base}/api/storage${response.objectPath}`;
+      form.setValue("logoUrl", imageUrl);
+      setUploadingLogo(false);
+      toast({ title: "ლოგო ატვირთულია!" });
+    },
+    onError: () => {
+      setUploadingLogo(false);
+      toast({ title: "ლოგოს ატვირთვა ვერ მოხერხდა", variant: "destructive" });
+    },
+  });
+
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogo(true);
+    logoUpload.uploadFile(file);
+  };
 
   useEffect(() => {
     if (existingProfile) {
@@ -312,32 +337,60 @@ export default function RestaurantOnboarding() {
           <p className="text-muted-foreground text-sm leading-relaxed">
             ატვირთეთ კომპანიის ლოგო. ლოგო გამოჩნდება თქვენს პროფილსა და ლისთინგებზე.
           </p>
-          <div>
-            <Label className="text-base font-semibold mb-2 block">ლოგოს URL</Label>
-            <Input
-              {...register("logoUrl")}
-              placeholder="https://..."
-              className="text-base h-12"
-            />
-            {errors.logoUrl && (
-              <p className="text-sm text-red-500 mt-1.5">{errors.logoUrl.message}</p>
-            )}
-            <p className="text-xs text-muted-foreground mt-1.5">
-              ატვირთეთ ლოგო სურათის ჰოსტინგ სერვისზე (მაგ: imgur.com) და ჩაწერეთ URL.
-              ცარიელი დატოვეთ, თუ ლოგო ჯერ არ გაქვთ.
-            </p>
-          </div>
-          {values.logoUrl && (
-            <div className="flex items-center gap-4 p-4 bg-muted/50 rounded-xl">
-              <img
-                src={values.logoUrl}
-                alt="Logo preview"
-                className="w-16 h-16 object-contain rounded-lg border border-border bg-background"
-                onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
-              />
-              <p className="text-sm text-muted-foreground">ლოგოს გადახედვა</p>
+          <div className="flex items-center gap-6">
+            <div className="relative shrink-0 group">
+              {values.logoUrl ? (
+                <img
+                  src={values.logoUrl}
+                  alt="ლოგო"
+                  className="w-28 h-28 rounded-2xl object-contain border-2 border-border bg-background p-2"
+                />
+              ) : (
+                <div className="w-28 h-28 rounded-2xl bg-primary/10 text-primary flex items-center justify-center border-2 border-dashed border-primary/30">
+                  <Building2 className="w-12 h-12 opacity-60" />
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => logoInputRef.current?.click()}
+                disabled={uploadingLogo}
+                className="absolute inset-0 rounded-2xl bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                {uploadingLogo ? <Loader2 className="w-6 h-6 text-white animate-spin" /> : <Camera className="w-6 h-6 text-white" />}
+              </button>
             </div>
-          )}
+            <div className="flex-1">
+              <button
+                type="button"
+                onClick={() => logoInputRef.current?.click()}
+                disabled={uploadingLogo}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-input bg-background hover:bg-muted transition-colors text-sm font-medium disabled:opacity-50 w-full justify-center"
+              >
+                {uploadingLogo ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> ატვირთვა...</>
+                ) : (
+                  <><Camera className="w-4 h-4" /> {values.logoUrl ? "ლოგოს შეცვლა" : "ლოგოს ატვირთვა"}</>
+                )}
+              </button>
+              <p className="text-xs text-muted-foreground mt-2 text-center">JPG, PNG ან WebP · მაქს. 5MB</p>
+              {values.logoUrl && (
+                <button
+                  type="button"
+                  onClick={() => form.setValue("logoUrl", "")}
+                  className="text-xs text-destructive hover:underline mt-2 w-full text-center block"
+                >
+                  ლოგოს წაშლა
+                </button>
+              )}
+            </div>
+          </div>
+          <input
+            ref={logoInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleLogoChange}
+          />
         </div>
       )}
 

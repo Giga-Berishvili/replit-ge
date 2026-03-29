@@ -100,6 +100,29 @@ router.get("/profiles/farmer/:userId", async (req: Request, res: Response) => {
   }));
 });
 
+router.patch("/profiles/farmer", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const [existing] = await db.select().from(farmerProfilesTable).where(eq(farmerProfilesTable.userId, req.user.id));
+  if (!existing) {
+    res.status(404).json({ error: "Profile not found" });
+    return;
+  }
+  const allowed = ["profileImageUrl", "farmName", "bio", "phone", "address", "regionId", "municipalityId", "village", "agricultureTypes", "productTypes"];
+  const patch: Record<string, unknown> = { updatedAt: new Date() };
+  for (const key of allowed) {
+    if (key in req.body) patch[key] = req.body[key];
+  }
+  const completenessScore = calcFarmerCompleteness({ ...existing, ...patch } as Record<string, unknown>);
+  const [profile] = await db.update(farmerProfilesTable)
+    .set({ ...patch, completenessScore } as Parameters<typeof db.update>[0])
+    .where(eq(farmerProfilesTable.userId, req.user.id))
+    .returning();
+  res.json({ success: true, profileImageUrl: profile.profileImageUrl, completenessScore: profile.completenessScore });
+});
+
 router.get("/profiles/restaurant", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) {
     res.status(401).json({ error: "Unauthorized" });
@@ -117,6 +140,49 @@ router.get("/profiles/restaurant", async (req: Request, res: Response) => {
     preferredCategories: (profile.preferredCategories as string[]) ?? [],
     operatingLocations: (profile.operatingLocations as string[]) ?? [],
   }));
+});
+
+router.patch("/profiles/restaurant", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const [existing] = await db.select().from(restaurantProfilesTable).where(eq(restaurantProfilesTable.userId, req.user.id));
+  if (!existing) {
+    res.status(404).json({ error: "Profile not found" });
+    return;
+  }
+  const allowed = ["logoUrl", "companyName", "legalName", "identificationCode", "phone", "businessTypes", "businessSize", "branchCount", "primaryRegionId", "preferredDeliveryRegions", "preferredCategories"];
+  const patch: Record<string, unknown> = { updatedAt: new Date() };
+  for (const key of allowed) {
+    if (key in req.body) patch[key] = req.body[key];
+  }
+  const completenessScore = calcRestaurantCompleteness({ ...existing, ...patch } as Record<string, unknown>);
+  const [profile] = await db.update(restaurantProfilesTable)
+    .set({ ...patch, completenessScore } as Parameters<typeof db.update>[0])
+    .where(eq(restaurantProfilesTable.userId, req.user.id))
+    .returning();
+  res.json({ success: true, logoUrl: profile.logoUrl, completenessScore: profile.completenessScore });
+});
+
+router.get("/profiles/restaurant/:userId", async (req: Request, res: Response) => {
+  const { userId } = req.params;
+  if (!userId) {
+    res.status(400).json({ error: "userId required" });
+    return;
+  }
+  const [profile] = await db.select().from(restaurantProfilesTable).where(eq(restaurantProfilesTable.userId, userId));
+  if (!profile) {
+    res.status(404).json({ error: "Profile not found" });
+    return;
+  }
+  res.json({
+    ...profile,
+    businessTypes: (profile.businessTypes as string[]) ?? [],
+    preferredDeliveryRegions: (profile.preferredDeliveryRegions as string[]) ?? [],
+    preferredCategories: (profile.preferredCategories as string[]) ?? [],
+    operatingLocations: (profile.operatingLocations as string[]) ?? [],
+  });
 });
 
 router.post("/profiles/restaurant", async (req: Request, res: Response) => {
