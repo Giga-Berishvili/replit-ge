@@ -52,7 +52,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     { href: "/dashboard", icon: LayoutDashboard, label: "მთავარი" },
     { href: "/listings", icon: Search, label: "ძიება" },
     { href: "/messages", icon: MessageSquare, label: "შეტყობინებები" },
-    { href: "/contracts", icon: FileText, label: "კონტრაქტები" },
+    { href: "/contracts", icon: FileText, label: "შეთავაზებები" },
     { href: "/saved", icon: Heart, label: "შენახული" },
     { href: "/analytics", icon: BarChart3, label: "ანალიტიკა" },
     { href: "/profile", icon: User, label: "პროფილი" },

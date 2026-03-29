@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useChatWebSocket, type WSMessage } from "@/hooks/use-websocket";
-import ContractAssistantModal from "@/components/shared/ContractAssistantModal";
+import ProposalModal from "@/components/shared/ProposalModal";
+import { ProposalCard } from "@/components/shared/ProposalCard";
 import { StarRatingForm } from "@/components/shared/StarRatingForm";
 import { useLocation } from "wouter";
 import { formatDistanceToNow } from "date-fns";
@@ -298,7 +299,7 @@ export default function ChatDetail() {
                 className="hidden sm:flex gap-2"
                 onClick={() => setShowContractModal(true)}
               >
-                <FileText className="w-4 h-4" /> კონტრაქტი
+                <FileText className="w-4 h-4" /> შეთავაზება
               </Button>
             )}
           </div>
@@ -358,6 +359,25 @@ export default function ChatDetail() {
               const isMe = msg.senderId === userProfile?.id;
               const isSystem = msg.messageType === "system" || msg.messageType === "contract_action";
               const msgAttachments = (msg.attachments ?? []) as Array<{ url?: string; fileName?: string; fileType?: string }>;
+
+              if (msg.messageType === "contract_action") {
+                const isUuid = /^[0-9a-f-]{36}$/.test(msg.content?.trim() || "");
+                if (isUuid && userProfile?.id) {
+                  return (
+                    <div key={msg.id} className={`flex my-2 ${isMe ? "justify-end" : "justify-start"}`}>
+                      <ProposalCard contractId={msg.content.trim()} currentUserId={userProfile.id} compact={false} />
+                    </div>
+                  );
+                }
+                return (
+                  <div key={msg.id} className="flex justify-center my-2">
+                    <div className="flex items-center gap-2 px-4 py-2 bg-primary/5 border border-primary/20 rounded-full text-xs text-primary font-medium max-w-sm text-center">
+                      <FileText className="w-3.5 h-3.5 shrink-0" />
+                      {msg.content}
+                    </div>
+                  </div>
+                );
+              }
 
               if (isSystem) {
                 return (
@@ -451,7 +471,7 @@ export default function ChatDetail() {
           </div>
         )}
 
-        {/* Mobile contract button */}
+        {/* Mobile proposal button */}
         {!isFarmer && (
           <Button
             variant="outline"
@@ -459,7 +479,7 @@ export default function ChatDetail() {
             className="sm:hidden mb-2 gap-2 self-start"
             onClick={() => setShowContractModal(true)}
           >
-            <FileText className="w-4 h-4" /> კონტრაქტის შექმნა
+            <FileText className="w-4 h-4" /> შეთავაზების გაგზავნა
           </Button>
         )}
 
@@ -497,13 +517,12 @@ export default function ChatDetail() {
       </PageTransition>
 
       {showContractModal && (
-        <ContractAssistantModal
+        <ProposalModal
           conversationId={params?.id || ""}
           listingId={chat.listingId ?? undefined}
           farmerName={chat.farmerName || "ფერმერი"}
-          listingName={undefined}
           onClose={() => setShowContractModal(false)}
-          onContractCreated={(id) => {
+          onProposalCreated={(id) => {
             setShowContractModal(false);
             setLocation(`/contracts/${id}`);
           }}

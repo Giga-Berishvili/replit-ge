@@ -12,9 +12,11 @@ import {
   useGetRestaurantProfile,
   useGetDashboardStats,
   useGetSavedItems,
+  useListContracts,
 } from "@workspace/api-client-react";
-import { PlusCircle, Search, ShieldAlert, FileText, TrendingUp, MessageSquare, Package, CheckCircle, ShieldCheck, Star, ArrowUp, Minus, ArrowDown, Heart } from "lucide-react";
+import { PlusCircle, Search, ShieldAlert, FileText, TrendingUp, MessageSquare, Package, CheckCircle, ShieldCheck, Star, ArrowUp, Minus, ArrowDown, Heart, Handshake, ChevronRight } from "lucide-react";
 import { Link } from "wouter";
+import { AgreementCalendar } from "@/components/shared/AgreementCalendar";
 
 export default function Dashboard() {
   const { userProfile, isLoading } = useAuthGuard(true);
@@ -234,7 +236,7 @@ function FarmerDashboard({ stats }: { stats: StatsType }) {
           ) : undefined}
         />
         <StatCard
-          label="მომლოდინე კონტრაქტი"
+          label="მომლოდინე შეთავაზება"
           value={stats?.pendingContractCount ?? 0}
           icon={<FileText className="w-6 h-6" />}
           href="/contracts"
@@ -275,7 +277,45 @@ function FarmerDashboard({ stats }: { stats: StatsType }) {
           )}
         </div>
       </Card>
+
+      {/* Active Agreements */}
+      <ActiveAgreementsSection isFarmer={true} />
     </div>
+  );
+}
+
+function ActiveAgreementsSection({ isFarmer }: { isFarmer: boolean }) {
+  const { data } = useListContracts();
+  const agreements = (data?.contracts ?? []).filter(c => c.status === "both_approved");
+  if (!agreements.length) return null;
+
+  return (
+    <Card className="overflow-hidden border-emerald-200">
+      <div className="bg-emerald-50 border-b border-emerald-200 px-5 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Handshake className="w-4 h-4 text-emerald-600" />
+          <h3 className="font-bold text-sm text-emerald-800">მიღწეული შეთანხმებები ({agreements.length})</h3>
+        </div>
+        <Link href="/contracts">
+          <button className="text-xs text-emerald-700 font-semibold hover:underline flex items-center gap-1">
+            ყველა <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </Link>
+      </div>
+      <div className="p-4 space-y-2">
+        {agreements.slice(0, 3).map(c => (
+          <Link key={c.id} href={`/contracts/${c.id}`}>
+            <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-emerald-50/50 hover:bg-emerald-50 border border-emerald-100 transition-colors cursor-pointer">
+              <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold truncate">{c.productName || "შეთავაზება"}</p>
+              </div>
+              <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
+            </div>
+          </Link>
+        ))}
+      </div>
+    </Card>
   );
 }
 
@@ -313,7 +353,7 @@ function RestaurantDashboard({ stats }: { stats: StatsType }) {
           ) : undefined}
         />
         <StatCard
-          label="კონტრაქტი"
+          label="შეთავაზება"
           value={stats?.pendingContractCount ?? 0}
           icon={<FileText className="w-6 h-6" />}
           href="/contracts"
@@ -334,6 +374,9 @@ function RestaurantDashboard({ stats }: { stats: StatsType }) {
           color="emerald"
         />
       </div>
+
+      {/* Active Agreements */}
+      <ActiveAgreementsSection isFarmer={false} />
 
       {/* Market Insight Snippet */}
       <Card className="p-6">

@@ -475,11 +475,15 @@ export interface ContractDetail {
   /** @nullable */
   deliveryLocation?: string | null;
   /** @nullable */
+  deliveryStartDate?: string | null;
+  /** @nullable */
   paymentTerms?: string | null;
   /** @nullable */
   breachHandling?: string | null;
   /** @nullable */
   specialNotes?: string | null;
+  /** @nullable */
+  farmerCounterNote?: string | null;
   /** @nullable */
   draftGeorgian?: string | null;
   /** @nullable */
@@ -498,8 +502,18 @@ export interface ContractList {
 
 export interface CreateContractRequest {
   conversationId: string;
-  naturalLanguageRequest: string;
   listingId?: string;
+  naturalLanguageRequest?: string;
+  productName?: string;
+  quantity?: string;
+  unit?: string;
+  pricePerUnit?: string;
+  deliveryStartDate?: string;
+  deliverySchedule?: string;
+  deliveryLocation?: string;
+  paymentTerms?: string;
+  breachHandling?: string;
+  specialNotes?: string;
 }
 
 export type ContractActionRequestAction =
@@ -517,14 +531,17 @@ export interface ContractActionRequest {
 }
 
 export interface ReviseContractRequest {
-  naturalLanguageRequest: string;
+  naturalLanguageRequest?: string;
   productName?: string;
   quantity?: string;
   unit?: string;
   pricePerUnit?: string;
+  deliveryStartDate?: string;
   deliverySchedule?: string;
   deliveryLocation?: string;
   paymentTerms?: string;
+  breachHandling?: string;
+  specialNotes?: string;
   draftGeorgian?: string;
 }
 

@@ -12,39 +12,6 @@ import { sendToUser } from "../lib/ws-clients";
 
 const router: IRouter = Router();
 
-function generateGeorgianDraft(naturalRequest: string): string {
-  const today = new Date().toLocaleDateString("ka-GE");
-  return [
-    "მიწოდების ხელშეკრულება",
-    `გაფორმების თარიღი: ${today}`,
-    "",
-    "მხარეები:",
-    "• მყიდველი (რესტორანი / HoReCa)",
-    "• გამყიდველი (ფერმერი)",
-    "",
-    "1. საქონელი და პირობები",
-    naturalRequest,
-    "",
-    "2. გამყიდველის ვალდებულებები",
-    "   გამყიდველი ვალდებულია მიაწოდოს შეთანხმებული პროდუქტი შეთანხმებულ ვადაში.",
-    "",
-    "3. მყიდველის ვალდებულებები",
-    "   მყიდველი ვალდებულია განახორციელოს გადახდა შეთანხმებული პირობების შესაბამისად.",
-    "",
-    "4. ვადა და შეწყვეტა",
-    "   ხელშეკრულება ძალაში შედის ხელმოწერის მომენტიდან.",
-    "",
-    "5. დავის გადაწყვეტა",
-    "   ნებისმიერი დავა წყდება ორმხრივი მოლაპარაკებით, საჭიროების შემთხვევაში — საარბიტრაჟო სასამართლოს გზით.",
-    "",
-    "⚠️ სამართლებრივი გაფრთხილება: ეს ხელშეკრულება AI-ის დახმარებით შეიქმნა. იურიდიულ ძალაში შესვლამდე მიმართეთ სამართლებრივ კონსულტანტს.",
-  ].join("\n");
-}
-
-function generateSimpleSummary(naturalRequest: string): string {
-  return naturalRequest.slice(0, 200);
-}
-
 function buildContractPayload(contract: typeof contractsTable.$inferSelect) {
   return {
     id: contract.id,
@@ -57,9 +24,11 @@ function buildContractPayload(contract: typeof contractsTable.$inferSelect) {
     pricePerUnit: contract.pricePerUnit?.toString() ?? null,
     deliverySchedule: contract.deliverySchedule ?? null,
     deliveryLocation: contract.deliveryLocation ?? null,
+    deliveryStartDate: contract.deliveryStartDate ?? null,
     paymentTerms: contract.paymentTerms ?? null,
     breachHandling: contract.breachHandling ?? null,
     specialNotes: contract.specialNotes ?? null,
+    farmerCounterNote: contract.farmerCounterNote ?? null,
     draftGeorgian: contract.draftGeorgian ?? null,
     simpleSummary: contract.simpleSummary ?? null,
     legalWarnings: (contract.legalWarnings as string[]) ?? [],
@@ -70,7 +39,7 @@ function buildContractPayload(contract: typeof contractsTable.$inferSelect) {
   };
 }
 
-// ── List contracts ────────────────────────────────────────────────────────────
+// ── List proposals ─────────────────────────────────────────────────────────────
 router.get("/contracts", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const userId = req.user.id;
@@ -90,7 +59,7 @@ router.get("/contracts", async (req: Request, res: Response) => {
   }));
 });
 
-// ── Create contract — sends immediately to farmer ─────────────────────────────
+// ── Create proposal — sends to farmer immediately ──────────────────────────────
 router.post("/contracts", requireRole("restaurant"), async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const parsed = CreateContractBody.safeParse(req.body);
@@ -100,20 +69,20 @@ router.post("/contracts", requireRole("restaurant"), async (req: Request, res: R
   const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, parsed.data.conversationId));
   if (!conv) { res.status(404).json({ error: "Conversation not found" }); return; }
   if (conv.restaurantId !== userId) {
-    res.status(403).json({ error: "Only the restaurant party can create a contract for this conversation" });
+    res.status(403).json({ error: "Only the restaurant party can create a proposal for this conversation" });
     return;
   }
 
   const {
-    conversationId, listingId, naturalLanguageRequest,
+    conversationId, listingId,
     productName, quantity, unit, pricePerUnit,
-    deliverySchedule, deliveryLocation, paymentTerms, draftGeorgian,
+    deliveryStartDate, deliverySchedule, deliveryLocation,
+    paymentTerms, breachHandling, specialNotes,
   } = parsed.data;
 
-  // Use the client-generated draft if provided (matches what the user reviewed),
-  // otherwise fall back to server-side generation.
-  const finalDraft = draftGeorgian || generateGeorgianDraft(naturalLanguageRequest);
-  const summary = generateSimpleSummary(naturalLanguageRequest);
+  const productSummary = productName
+    ? `${productName}${quantity ? ` — ${quantity}${unit || ""}` : ""}${pricePerUnit ? ` × ${pricePerUnit}₾` : ""}`
+    : "შეთავაზება";
 
   const [contract] = await db.insert(contractsTable).values({
     id: crypto.randomUUID(),
@@ -121,25 +90,26 @@ router.post("/contracts", requireRole("restaurant"), async (req: Request, res: R
     listingId: listingId ?? null,
     buyerId: userId,
     sellerId: conv.farmerId,
-    naturalLanguageRequest,
     productName: productName ?? null,
     quantity: quantity ?? null,
     unit: unit ?? null,
     pricePerUnit: pricePerUnit ?? null,
+    deliveryStartDate: deliveryStartDate ?? null,
     deliverySchedule: deliverySchedule ?? null,
     deliveryLocation: deliveryLocation ?? null,
     paymentTerms: paymentTerms ?? null,
+    breachHandling: breachHandling ?? null,
+    specialNotes: specialNotes ?? null,
     status: "sent_to_farmer",
-    draftGeorgian: finalDraft,
-    simpleSummary: summary,
-    legalWarnings: ["ეს ხელშეკრულება AI-ის დახმარებით შეიქმნა. გირჩევთ, გადამოწმება მოახდინოთ იურიდიულ სპეციალისტთან."],
+    simpleSummary: productSummary,
+    legalWarnings: [],
   }).returning();
 
-  // Post a system message into the chat thread
+  // Post formatted proposal card message into chat
   await db.insert(messagesTable).values({
     conversationId,
     senderId: userId,
-    content: `📄 კონტრაქტის შეთავაზება გამოგზავნილია — "${summary.slice(0, 80)}"`,
+    content: contract.id,
     messageType: "contract_action",
   }).catch((e) => console.error("[contracts]", e));
 
@@ -147,27 +117,25 @@ router.post("/contracts", requireRole("restaurant"), async (req: Request, res: R
   await db.insert(notificationsTable).values({
     userId: conv.farmerId,
     type: "contract_action",
-    title: "კონტრაქტის შეთავაზება",
-    body: `მყიდველმა გამოგიგზავნათ კონტრაქტი განსახილველად.`,
-    data: { contractId: contract.id, conversationId: parsed.data.conversationId },
+    title: "შეთავაზება მიღებულია",
+    body: `მყიდველმა გამოგიგზავნათ შეთავაზება: ${productSummary}`,
+    data: { contractId: contract.id, conversationId },
   }).catch((e) => console.error("[contracts]", e));
 
-  // Push real-time notification to farmer
   sendToUser(conv.farmerId, {
     type: "notification",
     notificationType: "contract_action",
     contractId: contract.id,
-    conversationId: parsed.data.conversationId,
+    conversationId,
   });
-  // Trigger chat refresh for both participants
-  const chatRefresh = { type: "message_sent", conversationId: parsed.data.conversationId };
+  const chatRefresh = { type: "message_sent", conversationId };
   sendToUser(conv.farmerId, chatRefresh);
   sendToUser(conv.restaurantId, chatRefresh);
 
   res.status(201).json(GetContractResponse.parse(buildContractPayload(contract)));
 });
 
-// ── Get contract detail ───────────────────────────────────────────────────────
+// ── Get proposal detail ────────────────────────────────────────────────────────
 router.get("/contracts/:contractId", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const params = GetContractParams.safeParse(req.params);
@@ -181,7 +149,7 @@ router.get("/contracts/:contractId", async (req: Request, res: Response) => {
   res.json(GetContractResponse.parse(buildContractPayload(contract)));
 });
 
-// ── Revise contract — buyer updates in-place when farmer requested revision ────
+// ── Revise proposal — buyer updates all fields when farmer counter-proposed ────
 router.post("/contracts/:contractId/revise", requireRole("restaurant"), async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const params = ReviseContractParams.safeParse(req.params);
@@ -195,46 +163,48 @@ router.post("/contracts/:contractId/revise", requireRole("restaurant"), async (r
     return;
   }
   if (contract.status !== "revision_requested") {
-    res.status(409).json({ error: "Contract is not in revision_requested status" });
+    res.status(409).json({ error: "Proposal is not in revision_requested status" });
     return;
   }
 
-  const finalDraft = body.data.draftGeorgian || generateGeorgianDraft(body.data.naturalLanguageRequest);
+  const productSummary = body.data.productName
+    ? `${body.data.productName}${body.data.quantity ? ` — ${body.data.quantity}${body.data.unit || ""}` : ""}${body.data.pricePerUnit ? ` × ${body.data.pricePerUnit}₾` : ""}`
+    : (contract.simpleSummary ?? "შეთავაზება");
 
   const [updated] = await db.update(contractsTable).set({
-    naturalLanguageRequest: body.data.naturalLanguageRequest,
     productName: body.data.productName ?? contract.productName,
     quantity: body.data.quantity ?? contract.quantity,
     unit: body.data.unit ?? contract.unit,
     pricePerUnit: body.data.pricePerUnit ?? contract.pricePerUnit,
+    deliveryStartDate: body.data.deliveryStartDate ?? contract.deliveryStartDate,
     deliverySchedule: body.data.deliverySchedule ?? contract.deliverySchedule,
     deliveryLocation: body.data.deliveryLocation ?? contract.deliveryLocation,
     paymentTerms: body.data.paymentTerms ?? contract.paymentTerms,
-    draftGeorgian: finalDraft,
-    simpleSummary: generateSimpleSummary(body.data.naturalLanguageRequest),
+    breachHandling: body.data.breachHandling ?? contract.breachHandling,
+    specialNotes: body.data.specialNotes ?? contract.specialNotes,
+    simpleSummary: productSummary,
+    farmerCounterNote: null,
     status: "sent_to_farmer",
     updatedAt: new Date(),
   }).where(eq(contractsTable.id, params.data.contractId)).returning();
 
-  // Post system message
+  // Post new proposal card message (update)
   await db.insert(messagesTable).values({
     conversationId: contract.conversationId,
     senderId: userId,
-    content: "📄 კონტრაქტი განახლდა და ხელახლა გაიგზავნა ფერმერთან",
+    content: contract.id,
     messageType: "contract_action",
   }).catch((e) => console.error("[contracts]", e));
 
-  // Notify the farmer
   await db.insert(notificationsTable).values({
     userId: contract.sellerId,
     type: "contract_action",
-    title: "კონტრაქტი განახლდა",
-    body: "მყიდველმა შეასწორა კონტრაქტი — გთხოვთ გადახედოთ.",
+    title: "შეთავაზება განახლდა",
+    body: "მყიდველმა გამოაგზავნა შეთავაზების განახლება — გთხოვთ გადახედოთ.",
     data: { contractId: contract.id, conversationId: contract.conversationId },
   }).catch((e) => console.error("[contracts]", e));
 
   sendToUser(contract.sellerId, { type: "notification", notificationType: "contract_action", contractId: contract.id });
-  // Trigger chat refresh for both participants
   const reviseRefresh = { type: "message_sent", conversationId: contract.conversationId };
   sendToUser(contract.sellerId, reviseRefresh);
   sendToUser(contract.buyerId, reviseRefresh);
@@ -242,7 +212,7 @@ router.post("/contracts/:contractId/revise", requireRole("restaurant"), async (r
   res.json(GetContractResponse.parse(buildContractPayload(updated)));
 });
 
-// ── Contract action ───────────────────────────────────────────────────────────
+// ── Proposal action ────────────────────────────────────────────────────────────
 router.post("/contracts/:contractId/action", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
   const params = ContractActionParams.safeParse(req.params);
@@ -263,11 +233,11 @@ router.post("/contracts/:contractId/action", async (req: Request, res: Response)
   let notifyUserId: string | null = null;
   let notifTitle = "";
   let notifBody = "";
+  let farmerCounterNote: string | null = contract.farmerCounterNote;
 
   if (isFarmer) {
-    // Farmer can act when contract is sent_to_farmer or revision_requested
     if (!["sent_to_farmer", "revision_requested"].includes(contract.status)) {
-      res.status(409).json({ error: "Contract is not awaiting farmer response" });
+      res.status(409).json({ error: "Proposal is not awaiting farmer response" });
       return;
     }
     const farmerMap: Record<string, typeof contract.status> = {
@@ -276,13 +246,19 @@ router.post("/contracts/:contractId/action", async (req: Request, res: Response)
       revision_requested: "revision_requested",
     };
     newStatus = farmerMap[body.data.action] ?? contract.status;
+    if (body.data.action === "revision_requested") {
+      farmerCounterNote = body.data.note ?? null;
+    }
     notifyUserId = contract.buyerId;
-    notifTitle = body.data.action === "accepted" ? "ფერმერმა დაეთანხმა კონტრაქტს" : body.data.action === "rejected" ? "ფერმერმა უარყო კონტრაქტი" : "ფერმერი ითხოვს კორექტირებას";
+    notifTitle = body.data.action === "accepted"
+      ? "ფერმერმა მიიღო შეთავაზება"
+      : body.data.action === "rejected"
+        ? "ფერმერმა უარყო შეთავაზება"
+        : "ფერმერი ითხოვს ცვლილებებს";
     notifBody = body.data.note || "";
   } else if (isBuyer) {
-    // Buyer can give final approval when farmer has accepted
     if (contract.status !== "farmer_accepted") {
-      res.status(409).json({ error: "Contract is not awaiting buyer final approval" });
+      res.status(409).json({ error: "Proposal is not awaiting buyer final approval" });
       return;
     }
     if (body.data.action === "accepted") {
@@ -290,19 +266,31 @@ router.post("/contracts/:contractId/action", async (req: Request, res: Response)
     } else if (body.data.action === "rejected") {
       newStatus = "cancelled";
     } else {
-      newStatus = "sent_to_farmer"; // Re-send for revision
+      newStatus = "sent_to_farmer";
     }
     notifyUserId = contract.sellerId;
     notifTitle = newStatus === "both_approved"
-      ? "კონტრაქტი ორივე მხარემ დაამტკიცა"
+      ? "შეთანხმება მიღწეულია"
       : newStatus === "sent_to_farmer"
         ? "მყიდველი ითხოვს ხელახლა განხილვას"
-        : "კონტრაქტი გაუქმდა";
+        : "შეთავაზება გაუქმდა";
     notifBody = body.data.note || "";
   }
 
+  const updateData: Partial<typeof contractsTable.$inferInsert> = {
+    status: newStatus,
+    updatedAt: new Date(),
+  };
+  if (isFarmer && body.data.action === "revision_requested") {
+    updateData.farmerCounterNote = farmerCounterNote ?? undefined;
+  }
+  if (newStatus === "both_approved") {
+    updateData.buyerApprovedAt = new Date();
+    updateData.farmerApprovedAt = new Date();
+  }
+
   const [updated] = await db.update(contractsTable)
-    .set({ status: newStatus, updatedAt: new Date() })
+    .set(updateData)
     .where(eq(contractsTable.id, params.data.contractId))
     .returning();
 
@@ -314,13 +302,14 @@ router.post("/contracts/:contractId/action", async (req: Request, res: Response)
     note: body.data.note ?? null,
   }).catch((e) => console.error("[contracts]", e));
 
-  // Post a system message into the conversation
   const statusLabel: Record<string, string> = {
-    farmer_accepted: "ფერმერმა მიიღო კონტრაქტი",
-    farmer_rejected: "ფერმერმა უარყო კონტრაქტი",
-    revision_requested: "კონტრაქტი კორექტირებას ელოდება",
-    both_approved: "✅ კონტრაქტი ძალაშია — ორივე მხარემ დაამტკიცა",
-    cancelled: "კონტრაქტი გაუქმდა",
+    farmer_accepted: "ფერმერმა მიიღო შეთავაზება",
+    farmer_rejected: "ფერმერმა უარყო შეთავაზება",
+    revision_requested: body.data.note
+      ? `ფერმერი ითხოვს ცვლილებებს: ${body.data.note}`
+      : "ფერმერი ითხოვს ცვლილებებს",
+    both_approved: "შეთანხმება მიღწეულია",
+    cancelled: "შეთავაზება გაუქმდა",
   };
   if (statusLabel[newStatus]) {
     await db.insert(messagesTable).values({
@@ -331,7 +320,6 @@ router.post("/contracts/:contractId/action", async (req: Request, res: Response)
     }).catch((e) => console.error("[contracts]", e));
   }
 
-  // Notify the other party
   if (notifyUserId) {
     await db.insert(notificationsTable).values({
       userId: notifyUserId,
@@ -342,7 +330,6 @@ router.post("/contracts/:contractId/action", async (req: Request, res: Response)
     }).catch((e) => console.error("[contracts]", e));
     sendToUser(notifyUserId, { type: "notification", notificationType: "contract_action", contractId: contract.id });
   }
-  // Trigger chat refresh for both participants so system message appears live
   const actionRefresh = { type: "message_sent", conversationId: contract.conversationId };
   sendToUser(contract.sellerId, actionRefresh);
   sendToUser(contract.buyerId, actionRefresh);

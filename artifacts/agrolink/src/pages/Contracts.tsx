@@ -3,17 +3,21 @@ import { PageTransition, Card, Badge } from "@/components/ui/design-system";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
 import { useListContracts } from "@workspace/api-client-react";
 import { Link } from "wouter";
-import { FileText, ChevronRight, Clock } from "lucide-react";
+import { Handshake, ChevronRight, Clock, CheckCircle2, XCircle, RotateCcw } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
-const STATUS_LABELS: Record<string, { label: string; variant: "default" | "success" | "warning" | "danger" | "outline" }> = {
-  draft: { label: "დრაფტი", variant: "outline" },
-  sent_to_farmer: { label: "გაგზავნილი", variant: "warning" },
-  farmer_accepted: { label: "მიღებული", variant: "success" },
-  farmer_rejected: { label: "უარყოფილი", variant: "danger" },
-  revision_requested: { label: "კორექტირება", variant: "warning" },
-  both_approved: { label: "დამტკიცებული", variant: "success" },
-  cancelled: { label: "გაუქმებული", variant: "danger" },
+const STATUS_CONFIG: Record<string, {
+  label: string;
+  variant: "default" | "success" | "warning" | "danger" | "outline";
+  icon: React.ComponentType<{ className?: string }>;
+}> = {
+  draft: { label: "დრაფტი", variant: "outline", icon: Clock },
+  sent_to_farmer: { label: "განხილვაში", variant: "warning", icon: Clock },
+  farmer_accepted: { label: "მიღებული — ლოდინი", variant: "success", icon: CheckCircle2 },
+  farmer_rejected: { label: "უარყოფილი", variant: "danger", icon: XCircle },
+  revision_requested: { label: "ცვლილება მოთხ.", variant: "warning", icon: RotateCcw },
+  both_approved: { label: "შეთანხმება", variant: "success", icon: CheckCircle2 },
+  cancelled: { label: "გაუქმებული", variant: "danger", icon: XCircle },
 };
 
 export default function Contracts() {
@@ -37,49 +41,56 @@ export default function Contracts() {
     <AppLayout>
       <PageTransition className="max-w-4xl mx-auto">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold mb-2">კონტრაქტები</h1>
+          <h1 className="text-3xl font-bold mb-2">შეთავაზებები</h1>
           <p className="text-muted-foreground">
-            {isFarmer ? "მყიდველებთან გაფორმებული ხელშეკრულებები" : "მომწოდებლებთან გაფორმებული ხელშეკრულებები"}
+            {isFarmer
+              ? "მყიდველებისგან მიღებული შეთავაზებები"
+              : "ფერმერებისთვის გაგზავნილი შეთავაზებები"}
           </p>
         </div>
 
         {!contractsData?.contracts.length ? (
           <Card className="p-16 text-center border-dashed">
-            <FileText className="w-12 h-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-            <h3 className="text-xl font-bold mb-2">კონტრაქტები არ არის</h3>
+            <Handshake className="w-12 h-12 text-muted-foreground mx-auto mb-4 opacity-40" />
+            <h3 className="text-xl font-bold mb-2">შეთავაზებები არ არის</h3>
             <p className="text-muted-foreground mb-6">
               {isFarmer
-                ? "მყიდველი გამოგიგზავნით კონტრაქტის შეთავაზებას ჩატიდან."
-                : "გახსენით ჩატი ნებისმიერ განცხადებაზე და შექმენით კონტრაქტი."}
+                ? "მყიდველი გამოგიგზავნით შეთავაზებას ჩატიდან."
+                : "გახსენით ჩატი ნებისმიერ განცხადებაზე და გაგზავნეთ შეთავაზება."}
             </p>
           </Card>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {contractsData.contracts.map((contract) => {
-              const statusInfo = STATUS_LABELS[contract.status] ?? { label: contract.status, variant: "outline" };
-              return (
-                <Link key={contract.id} href={`/contracts/${contract.id}`} className="block group">
-                  <Card className="p-5 flex items-center gap-5 hover:border-primary/50 transition-colors cursor-pointer">
-                    <div className="p-3 bg-primary/10 rounded-xl text-primary shrink-0">
-                      <FileText className="w-6 h-6" />
-                    </div>
-                    
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-4 mb-1">
-                        <h3 className="font-bold text-lg truncate">
-                          {contract.productName || "კონტრაქტი"}
-                        </h3>
-                        <Badge variant={statusInfo.variant} className="shrink-0">{statusInfo.label}</Badge>
-                      </div>
-                      <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          {formatDistanceToNow(new Date(contract.createdAt), { addSuffix: true })}
-                        </span>
-                      </div>
-                    </div>
+              const statusInfo = STATUS_CONFIG[contract.status] ?? { label: contract.status, variant: "outline", icon: Clock };
+              const StatusIcon = statusInfo.icon;
+              const isBothApproved = contract.status === "both_approved";
 
-                    <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
+              return (
+                <Link key={contract.id} href={`/contracts/${contract.id}`}>
+                  <Card className={`p-4 hover:border-primary/40 transition-all cursor-pointer ${isBothApproved ? "border-emerald-200 bg-emerald-50/30" : ""}`}>
+                    <div className="flex items-center gap-4">
+                      <div className={`p-2.5 rounded-xl shrink-0 ${isBothApproved ? "bg-emerald-100 text-emerald-600" : "bg-primary/10 text-primary"}`}>
+                        <StatusIcon className="w-5 h-5" />
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-bold text-sm">
+                            {contract.productName || "შეთავაზება"}
+                          </p>
+                          <Badge variant={statusInfo.variant} className="text-[10px]">
+                            {statusInfo.label}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          <Clock className="w-3 h-3 inline mr-1" />
+                          {formatDistanceToNow(new Date(contract.createdAt), { addSuffix: true })}
+                        </p>
+                      </div>
+
+                      <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                    </div>
                   </Card>
                 </Link>
               );

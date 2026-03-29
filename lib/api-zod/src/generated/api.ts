@@ -951,8 +951,18 @@ export const ListContractsResponse = zod.object({
  */
 export const CreateContractBody = zod.object({
   conversationId: zod.string(),
-  naturalLanguageRequest: zod.string(),
   listingId: zod.string().optional(),
+  naturalLanguageRequest: zod.string().optional(),
+  productName: zod.string().optional(),
+  quantity: zod.string().optional(),
+  unit: zod.string().optional(),
+  pricePerUnit: zod.string().optional(),
+  deliveryStartDate: zod.string().optional(),
+  deliverySchedule: zod.string().optional(),
+  deliveryLocation: zod.string().optional(),
+  paymentTerms: zod.string().optional(),
+  breachHandling: zod.string().optional(),
+  specialNotes: zod.string().optional(),
 });
 
 /**
@@ -973,9 +983,11 @@ export const GetContractResponse = zod.object({
   pricePerUnit: zod.string().nullish(),
   deliverySchedule: zod.string().nullish(),
   deliveryLocation: zod.string().nullish(),
+  deliveryStartDate: zod.string().nullish(),
   paymentTerms: zod.string().nullish(),
   breachHandling: zod.string().nullish(),
   specialNotes: zod.string().nullish(),
+  farmerCounterNote: zod.string().nullish(),
   draftGeorgian: zod.string().nullish(),
   simpleSummary: zod.string().nullish(),
   legalWarnings: zod.array(zod.string()).optional(),
@@ -1008,9 +1020,11 @@ export const ContractActionResponse = zod.object({
   pricePerUnit: zod.string().nullish(),
   deliverySchedule: zod.string().nullish(),
   deliveryLocation: zod.string().nullish(),
+  deliveryStartDate: zod.string().nullish(),
   paymentTerms: zod.string().nullish(),
   breachHandling: zod.string().nullish(),
   specialNotes: zod.string().nullish(),
+  farmerCounterNote: zod.string().nullish(),
   draftGeorgian: zod.string().nullish(),
   simpleSummary: zod.string().nullish(),
   legalWarnings: zod.array(zod.string()).optional(),
@@ -1028,14 +1042,17 @@ export const ReviseContractParams = zod.object({
 });
 
 export const ReviseContractBody = zod.object({
-  naturalLanguageRequest: zod.string(),
+  naturalLanguageRequest: zod.string().optional(),
   productName: zod.string().optional(),
   quantity: zod.string().optional(),
   unit: zod.string().optional(),
   pricePerUnit: zod.string().optional(),
+  deliveryStartDate: zod.string().optional(),
   deliverySchedule: zod.string().optional(),
   deliveryLocation: zod.string().optional(),
   paymentTerms: zod.string().optional(),
+  breachHandling: zod.string().optional(),
+  specialNotes: zod.string().optional(),
   draftGeorgian: zod.string().optional(),
 });
 
@@ -1050,9 +1067,11 @@ export const ReviseContractResponse = zod.object({
   pricePerUnit: zod.string().nullish(),
   deliverySchedule: zod.string().nullish(),
   deliveryLocation: zod.string().nullish(),
+  deliveryStartDate: zod.string().nullish(),
   paymentTerms: zod.string().nullish(),
   breachHandling: zod.string().nullish(),
   specialNotes: zod.string().nullish(),
+  farmerCounterNote: zod.string().nullish(),
   draftGeorgian: zod.string().nullish(),
   simpleSummary: zod.string().nullish(),
   legalWarnings: zod.array(zod.string()).optional(),

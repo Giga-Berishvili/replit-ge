@@ -26,6 +26,8 @@ export const contractsTable = pgTable("contracts", {
   draftGeorgian: text("draft_georgian"),
   simpleSummary: text("simple_summary"),
   legalWarnings: jsonb("legal_warnings").$type<string[]>().default([]),
+  deliveryStartDate: varchar("delivery_start_date", { length: 30 }),
+  farmerCounterNote: text("farmer_counter_note"),
   buyerApprovedAt: timestamp("buyer_approved_at", { withTimezone: true }),
   farmerApprovedAt: timestamp("farmer_approved_at", { withTimezone: true }),
   exportFileUrl: varchar("export_file_url"),
