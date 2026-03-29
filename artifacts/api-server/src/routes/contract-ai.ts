@@ -83,6 +83,10 @@ function buildUserPrompt(opts: {
   contractDate: string;
   contractNumber: string;
   city: string;
+  contractDuration?: string;
+  noticePeriod?: string;
+  sellerLiabilityTemplate?: string;
+  buyerLiabilityTemplate?: string;
 }): string {
   return `## მომხმარებლის მოთხოვნა:
 ${opts.naturalText}
@@ -94,6 +98,17 @@ ${opts.listingName ? `- **პროდუქტი/განცხადებ�
 - **ხელშეკრულების თარიღი:** ${opts.contractDate}
 - **ხელშეკრულების ნომერი:** ${opts.contractNumber}
 - **ქალაქი:** ${opts.city}
+${opts.contractDuration ? `- **ხელშეკრულების ვადა:** ${opts.contractDuration}` : ""}
+${opts.noticePeriod ? `- **ხელშეკრულებიდან გასვლის წინასწარი შეტყობინება:** ${opts.noticePeriod}` : ""}
+
+## სამართლებრივი პასუხისმგებლობის პირობები (მომხმარებლის მიერ შერჩეული შაბლონები):
+${opts.sellerLiabilityTemplate ? `### გამყიდველის (ფერმერის) პასუხისმგებლობა:
+${opts.sellerLiabilityTemplate}` : ""}
+
+${opts.buyerLiabilityTemplate ? `### მყიდველის (ბიზნეს-კომპანიის) პასუხისმგებლობა:
+${opts.buyerLiabilityTemplate}` : ""}
+
+**მნიშვნელოვანი:** ზემოთ მოცემული პასუხისმგებლობის პირობები ᲡᲐᲕᲐᲚᲓᲔᲑᲣᲚᲝᲓ უნდა აისახოს ხელშეკრულების 6-ე მუხლში სიტყვა-სიტყვით (ქართულ ენაზე). ვადის და შეტყობინების პირობები — 7-ე მუხლში.
 
 ## HTML კონტრაქტის სტილი:
 შექმენი A4 ფორმატის HTML კონტრაქტი შემდეგი სტრუქტურით:
@@ -144,12 +159,19 @@ function generateContractNumber(): string {
 router.post("/contracts/ai-generate", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) { res.status(401).json({ error: "Unauthorized" }); return; }
 
-  const { naturalText, buyerName, sellerName, listingName, city } = req.body as {
+  const {
+    naturalText, buyerName, sellerName, listingName, city,
+    contractDuration, noticePeriod, sellerLiabilityTemplate, buyerLiabilityTemplate,
+  } = req.body as {
     naturalText: string;
     buyerName?: string;
     sellerName?: string;
     listingName?: string;
     city?: string;
+    contractDuration?: string;
+    noticePeriod?: string;
+    sellerLiabilityTemplate?: string;
+    buyerLiabilityTemplate?: string;
   };
 
   if (!naturalText || naturalText.trim().length < 10) {
@@ -180,6 +202,10 @@ router.post("/contracts/ai-generate", async (req: Request, res: Response) => {
             contractDate,
             contractNumber,
             city: city || "თბილისი",
+            contractDuration,
+            noticePeriod,
+            sellerLiabilityTemplate,
+            buyerLiabilityTemplate,
           }),
         },
       ],
