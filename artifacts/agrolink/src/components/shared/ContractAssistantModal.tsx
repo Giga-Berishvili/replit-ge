@@ -1,9 +1,10 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef } from "react";
 import { Button } from "@/components/ui/design-system";
 import {
   X, FileText, Send, ChevronRight, AlertTriangle,
   Loader2, Download, Printer, RotateCcw, CheckCircle2,
-  Scale, Clock, Calendar, ShieldAlert, ShieldCheck,
+  Scale, Clock, Calendar, ShieldAlert, ShieldCheck, Package,
+  Truck, CreditCard, ChevronLeft,
 } from "lucide-react";
 import {
   useCreateContract, useReviseContract,
@@ -30,14 +31,107 @@ interface AiResult {
   contractHtml: string;
 }
 
-type Step = "input" | "templates" | "generating" | "warnings" | "preview" | "confirm" | "sent";
+type Step = "product" | "payment_delivery" | "legal" | "generating" | "warnings" | "preview" | "sent";
 
 function buildApiUrl(path: string): string {
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   return `${base}${path}`;
 }
 
-// ── Liability templates ────────────────────────────────────────────────────────
+// ── Chip helpers ────────────────────────────────────────────────────────────
+
+function Chips({ options, value, onChange, className }: {
+  options: { value: string; label: string }[];
+  value: string;
+  onChange: (v: string) => void;
+  className?: string;
+}) {
+  return (
+    <div className={`flex flex-wrap gap-2 ${className ?? ""}`}>
+      {options.map(opt => (
+        <button
+          key={opt.value}
+          type="button"
+          onClick={() => onChange(opt.value)}
+          className={`px-3 py-1.5 rounded-xl border text-sm font-medium transition-all ${
+            value === opt.value
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border hover:border-primary/40 hover:bg-muted/50"
+          }`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ── Constants ───────────────────────────────────────────────────────────────
+
+const COMMON_PRODUCTS = [
+  "პომიდორი", "კიტრი", "კარტოფილი", "ბადრიჯანი", "წიწაკა",
+  "ყაბაყი", "სიმინდი", "კომბოსტო", "სტაფილო", "ჭარხალი",
+  "ოხრახუში", "ისპანახი", "ლობიო", "ხახვი", "ნიახური",
+  "ყურძენი", "ვაშლი", "მსხალი", "ატამი", "ალუბალი",
+  "კაკალი", "თაფლი", "ყველი", "კარაქი", "რძე",
+  "ქათამი", "ღორის ხორცი", "საქონლის ხორცი", "კვერცხი",
+];
+
+const UNIT_OPTIONS = [
+  { value: "კგ", label: "კგ" },
+  { value: "ტ", label: "ტ (ტონა)" },
+  { value: "ც", label: "ც (ცალი)" },
+  { value: "ლ", label: "ლ (ლიტრი)" },
+  { value: "ყუთი", label: "ყუთი" },
+  { value: "ტომარა", label: "ტომარა" },
+  { value: "კონტ.", label: "კონტ." },
+];
+
+const QUALITY_OPTIONS = [
+  { value: "სტანდარტული", label: "სტანდარტული" },
+  { value: "პრემიუმ", label: "🌟 პრემიუმ" },
+  { value: "ეკო/ორგანული", label: "🌿 ეკო/ორგ." },
+  { value: "GLOBALG.A.P.", label: "GLOBALG.A.P." },
+];
+
+const PAYMENT_METHOD_OPTIONS = [
+  { value: "საბანკო გადარიცხვა", label: "🏦 საბანკო გადარ." },
+  { value: "ნაღდი ანგარიშსწ.", label: "💵 ნაღდი" },
+];
+
+const PAYMENT_TIMING_OPTIONS = [
+  { value: "მიწოდებისთანავე", label: "მიწ-ვე" },
+  { value: "3 სამ. დღე", label: "3 დღე" },
+  { value: "7 სამ. დღე", label: "7 დღე" },
+  { value: "14 სამ. დღე", label: "14 დღე" },
+  { value: "30 კალ. დღე", label: "30 დღე" },
+];
+
+const DELIVERY_SCHEDULE_OPTIONS = [
+  { value: "კვირაში ერთხელ", label: "კვირ. 1-ჯ." },
+  { value: "კვირაში 2-ჯერ", label: "კვირ. 2-ჯ." },
+  { value: "ყოველ 2 კვირაში", label: "2 კვირ." },
+  { value: "ყოველ თვეში ერთხელ", label: "თვეში 1-ჯ." },
+  { value: "ყოველდღიურად", label: "ყოვ. დღე" },
+  { value: "ერთჯერადი", label: "ერთჯ." },
+];
+
+const DURATION_OPTIONS = [
+  { value: "1_month", label: "1 თვე" },
+  { value: "3_months", label: "3 თვე" },
+  { value: "6_months", label: "6 თვე" },
+  { value: "1_year", label: "1 წელი" },
+  { value: "2_years", label: "2 წელი" },
+  { value: "custom", label: "სხვა..." },
+];
+
+const NOTICE_OPTIONS = [
+  { value: "7", label: "7 დღე" },
+  { value: "14", label: "14 დღე" },
+  { value: "30", label: "30 დღე" },
+  { value: "60", label: "60 დღე" },
+  { value: "90", label: "90 დღე" },
+];
 
 interface LiabilityTemplate {
   id: string;
@@ -55,36 +149,36 @@ const SELLER_LIABILITY_TEMPLATES: LiabilityTemplate[] = [
     label: "გაფრთხილების სისტემა",
     tag: "რბილი",
     severity: "light",
-    description: "3-საფეხურიანი სისტემა — გაფრთხილება, ჯარიმა, შეწყვეტა",
-    legalBasis: "სამოქ. კოდ. 353-ე მუხლი",
-    text: "გამყიდველის მიერ ვალდებულების დარღვევის შემთხვევაში: (1) პირველი დარღვევა — 5 სამუშაო დღის ვადაში წერილობითი გაფრთხილება; (2) მეორე დარღვევა — კონტრაქტის შესაბამისი პარტიის ღირებულების 5%-ის ოდენობის პირგასამტეხლო; (3) მესამე ან განმეორებადი დარღვევა — ხელშეკრულების ცალმხრივი შეწყვეტა ყოველგვარი პირგასამტეხლოს გარეშე (სამოქ. კოდ. 405).",
+    description: "გაფრთხილება → 5% → შეწყვეტა",
+    legalBasis: "სამოქ. კოდ. 353, 405",
+    text: "გამყიდველის მიერ ვალდებულების დარღვევის შემთხვევაში: (1) პირველი დარღვევა — 5 სამ. დღის ვადაში წერილობითი გაფრთხილება; (2) მეორე — პარტიის ღირებულების 5% პირგასამტეხლო; (3) მესამე — ხელშეკრულების ცალმხრივი შეწყვეტა (სამოქ. კოდ. 405).",
   },
   {
     id: "seller_standard",
     label: "სტანდარტული ჯარიმა",
     tag: "სტანდარტი",
     severity: "moderate",
-    description: "0.1%/დღე, მაქსიმუმ 10% — ყველაზე გავრცელებული",
+    description: "0.1%/დღე · მაქს. 10% · 10 დღე = შეწყვეტა",
     legalBasis: "სამოქ. კოდ. 353, 405",
-    text: "გამყიდველის მიერ მიწოდების ვადის გადაჭარბებისას: ყოველი ვადაგადაცილებული კალენდარული დღისათვის — დაგვიანებული პარტიის ღირებულების 0.1%-ის პირგასამტეხლო. მაქსიმალური ჯამური პირგასამტეხლო — კონტრაქტის სრული ღირებულების 10%. ზედიზედ 10 სამუშაო დღის გადაჭარბებისას — მყიდველის ცალმხრივი შეწყვეტის უფლება (სამოქ. კოდ. 405, 353).",
+    text: "მიწოდების ვადის გადაჭარბებისას: ყოველ ვადაგადაცილებულ კალ. დღეზე — პარტიის ღირებულების 0.1% პირგასამტეხლო. მაქს. ჯამური ჯარიმა — კონტრაქტის სრული ღირებულების 10%. ზედიზედ 10 სამ. დღის შემდეგ — მყიდველის ცალმხრივი შეწყვეტის უფლება (სამოქ. კოდ. 405, 353).",
   },
   {
     id: "seller_strict",
-    label: "გამკაცრებული პასუხისმგებლობა",
+    label: "გამკაცრებული",
     tag: "მძიმე",
     severity: "strict",
-    description: "0.2%/დღე + ალტ. მომწოდებლის ხარჯები",
+    description: "0.2%/დღე + ალტ. მომწოდ. ხარჯი + 15% ჯარიმა",
     legalBasis: "სამოქ. კოდ. 346, 353",
-    text: "გამყიდველის მიერ ვალდებულების დარღვევისას: (ა) ყოველ ვადაგადაცილებულ კალენდარულ დღეზე — ჯამური ღირებულების 0.2% პირგასამტეხლო; (ბ) 5-დღიანი დაგვიანებისას — მყიდველი უფლებამოსილია სასწრაფოდ შეიძინოს ანალოგიური საქონელი მესამე პირისგან, ხოლო ამ შეძენაზე გაწეული ხარჯი სრულად გამყიდველს ეკისრება (სამოქ. კოდ. 346); (გ) ზიანის ანაზღაურებასთან ერთად — კონტრაქტის ღირებულების 15% ერთჯერადი ჯარიმა.",
+    text: "ვალდებულების დარღვევისას: (ა) 0.2% ყოველ ვადაგადაცილ. დღეზე; (ბ) 5-დღ. დაგვიანებისას — მყიდველი ყიდულობს ანალოგიურ საქონელს მე-3 პირისგან, ხარჯი გამყიდველს ეკისრება (სამოქ. კოდ. 346); (გ) 15% ერთჯ. ჯარიმა.",
   },
   {
     id: "seller_fixed",
     label: "ფიქსირებული ჯარიმა",
     tag: "ფიქს.",
     severity: "moderate",
-    description: "10% ყოველ ჩაშლილ პარტიაზე, 3-ჯერ = შეწყვეტა",
+    description: "10% ყოველ ჩაშლილ პარტიაზე · 3-ჯ. = შეწყვეტა",
     legalBasis: "სამოქ. კოდ. 353",
-    text: "ყოველი ჩაშლილი ან მნიშვნელოვნად (50%-ზე მეტით) შემცირებული მიწოდებისათვის გამყიდველს ეკისრება ფიქსირებული პირგასამტეხლო — ამ მიწოდების სრული ღირებულების 10%. სამი ასეთი შემთხვევის შემდეგ (ხელშეკრულების მოქმედების ნებისმიერ პერიოდში) მყიდველს უფლება აქვს ხელშეკრულება შეწყვიტოს დამატებითი კომპენსაციის გარეშე (სამოქ. კოდ. 353).",
+    text: "ყოველ ჩაშლილ/50%-ზე შემცირებულ მიწოდებაზე — ამ პარტიის ღირებულების 10% ფიქს. ჯარიმა. სამი ასეთი შემთხვევა — ხელშეკრულების შეწყვეტა დამატ. კომპ-ის გარეშე (სამოქ. კოდ. 353).",
   },
 ];
 
@@ -94,27 +188,27 @@ const BUYER_LIABILITY_TEMPLATES: LiabilityTemplate[] = [
     label: "გაფრთხილების სისტემა",
     tag: "რბილი",
     severity: "light",
-    description: "3-საფეხურიანი სისტემა გადახდის დარღვევისთვის",
-    legalBasis: "სამოქ. კოდ. 353-ე მუხლი",
-    text: "მყიდველის მიერ გადახდის ვალდებულების დარღვევისას: (1) პირველი შემთხვევა — 5 სამუშაო დღეში წერილობითი მოთხოვნა; (2) მეორე — ვადაგადაცილებული თანხის 5% ერთჯერადი ჯარიმა; (3) მესამე — მიწოდების შეჩერება + ხელშეკრულების შეწყვეტა; ყოველ ვადაგადაცილებულ დღეზე — 0.05% (სამოქ. კოდ. 353).",
+    description: "გაფრთხილება → 5% → შეწყვეტა",
+    legalBasis: "სამოქ. კოდ. 353",
+    text: "გადახდის ვადის გადაჭარბებისას: (1) პირველი შემთხვ. — 5 სამ. დღეში წერ. მოთხოვნა; (2) მეორე — ვადაგ. თანხის 5% ჯარიმა; (3) მესამე — მიწოდ. შეჩერება + ხელშეკ. შეწყვეტა. ყოველ ვადაგ. დღეზე — 0.05% (სამოქ. კოდ. 353).",
   },
   {
     id: "buyer_standard",
     label: "სტანდარტული ჯარიმა",
     tag: "სტანდარტი",
     severity: "moderate",
-    description: "0.1%/დღე + 15 დღეში მიწოდების შეჩერება",
+    description: "0.1%/დღე · 15 დღე = მიწოდ. შეჩ. · 30 დღე = შეწყვ.",
     legalBasis: "სამოქ. კოდ. 353, 405",
-    text: "გადახდის ვადის გადაჭარბებისას: ყოველ ვადაგადაცილებულ კალენდარულ დღეზე — გადახდის ვადაგადაცილებული თანხის 0.1% პირგასამტეხლო. 15-კალენდარული დღის შემდეგ — გამყიდველს უფლება ეძლევა შეაჩეროს მიწოდებები სრული გადახდამდე. 30 დღის შემდეგ — ხელშეკრულების ცალმხრივი შეწყვეტა ყოველგვარი გაფრთხილების გარეშე (სამოქ. კოდ. 405, 353).",
+    text: "გადახდის ვადის გადაჭარბებისას: ყოველ ვადაგ. კალ. დღეზე — 0.1% პირგასამტეხლო. 15 კალ. დღის შემდეგ — გამყიდ. ჩერებს მიწოდ. სრულ გადახდამდე. 30 დღის შემდეგ — ხელშეკ. ცალ. შეწყვეტა (სამოქ. კოდ. 405, 353).",
   },
   {
     id: "buyer_strict",
-    label: "გამკაცრებული პასუხისმგებლობა",
+    label: "გამკაცრებული",
     tag: "მძიმე",
     severity: "strict",
-    description: "0.2%/დღე + სასამართლო + 20% ჯარიმა",
+    description: "0.2%/დღე + სასამ. + 20% ჯარიმა",
     legalBasis: "სამოქ. კოდ. 346, 353",
-    text: "გადახდის ვადის გადაჭარბებისას: (ა) ყოველ ვადაგადაცილებულ დღეზე — 0.2% + ეროვნული ბანკის რეფინანსირების განაკვეთი; (ბ) 10 დღეზე — გამყიდველი ჩერებს მიწოდებებს + მოითხოვს სრულ გადახდას 5 დღეში; (გ) 5 დღის შემდეგ — ხელშეკრულების შეწყვეტა + ვადაგადაცილებული თანხის 20%-ის ჯარიმა; (დ) სასამართლო ხარჯები მყიდველს ეკისრება (სამოქ. კოდ. 346, 353).",
+    text: "გადახდ. ვადის გადაჭ-სას: (ა) 0.2% + ეროვ. ბანკის რეფ. განაკ.; (ბ) 10 დღეზე — მიწ. შეჩ. + სრული გადახდის 5-დღ. ვადა; (გ) ვადის გასვლის შემდეგ — შეწყვ. + ვადაგ. თანხის 20% ჯარიმა; (დ) სასამ. ხარჯები მყიდველს ეკისრება (სამოქ. კოდ. 346, 353).",
   },
   {
     id: "buyer_advance",
@@ -123,25 +217,8 @@ const BUYER_LIABILITY_TEMPLATES: LiabilityTemplate[] = [
     severity: "moderate",
     description: "30% ავანსი მიწოდებამდე 3 დღით ადრე",
     legalBasis: "სამოქ. კოდ. 477",
-    text: "მყიდველი ვალდებულია ყოველ მიწოდებამდე 3 სამუშაო დღით ადრე გადაიხადოს 30% ავანსი. ავანსის დროულად გადახდის გარეშე გამყიდველს უფლება აქვს გადადოს მიწოდება. ავანსის დაგვიანებისათვის: 0.1% ყოველ ვადაგადაცილებულ დღეზე. ავანსის 7-დღიანი დაგვიანება — ხელშეკრულების ცალმხრივი შეწყვეტის საფუძველი გამყიდვლისათვის (სამოქ. კოდ. 477).",
+    text: "მყიდველი ვალდ. ყოველ მიწ-მდე 3 სამ. დღით ადრე გადაიხადოს 30% ავანსი. ავანსის გარეშე — გამყ. გადააადგ. მიწ. ავანსის დაგ-სათვის: 0.1%/დღე. 7-დღ. დაგ. — ხელშ. შეწყვ. საფუძ. (სამოქ. კოდ. 477).",
   },
-];
-
-const DURATION_OPTIONS = [
-  { value: "1_month", label: "1 თვე" },
-  { value: "3_months", label: "3 თვე" },
-  { value: "6_months", label: "6 თვე" },
-  { value: "1_year", label: "1 წელი" },
-  { value: "2_years", label: "2 წელი" },
-  { value: "custom", label: "სხვა ვადა..." },
-];
-
-const NOTICE_OPTIONS = [
-  { value: "7", label: "7 დღე" },
-  { value: "14", label: "14 დღე" },
-  { value: "30", label: "30 დღე" },
-  { value: "60", label: "60 დღე" },
-  { value: "90", label: "90 დღე" },
 ];
 
 const SEVERITY_COLORS = {
@@ -149,19 +226,51 @@ const SEVERITY_COLORS = {
   moderate: "border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800",
   strict: "border-red-300 bg-red-50 dark:bg-red-950/30 dark:border-red-800",
 };
-const SEVERITY_TAG_COLORS = {
+const SEVERITY_TAG = {
   light: "bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300",
   moderate: "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300",
   strict: "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300",
 };
+
+// ── Input helpers ───────────────────────────────────────────────────────────
+
+function FieldLabel({ children, required }: { children: React.ReactNode; required?: boolean }) {
+  return (
+    <label className="block text-sm font-semibold mb-1.5 text-foreground">
+      {children}{required && <span className="text-red-500 ml-0.5">*</span>}
+    </label>
+  );
+}
+
+function FieldHint({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs text-muted-foreground mt-1">{children}</p>;
+}
+
+function Input({ value, onChange, placeholder, type = "text", min, step }: {
+  value: string; onChange: (v: string) => void; placeholder?: string;
+  type?: string; min?: string; step?: string;
+}) {
+  return (
+    <input
+      type={type}
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      placeholder={placeholder}
+      min={min}
+      step={step}
+      className="w-full border border-border rounded-xl px-4 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all"
+    />
+  );
+}
+
+// ── Main component ──────────────────────────────────────────────────────────
 
 export default function ContractAssistantModal({
   conversationId, listingId, farmerName, listingName, existingContractId, onClose, onContractCreated,
 }: Props) {
   const isRevision = !!existingContractId;
   const { user } = useAuth();
-  const [step, setStep] = useState<Step>("input");
-  const [naturalText, setNaturalText] = useState("");
+  const [step, setStep] = useState<Step>("product");
   const [sendNote, setSendNote] = useState("");
   const [aiResult, setAiResult] = useState<AiResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -171,31 +280,74 @@ export default function ContractAssistantModal({
   const createContract = useCreateContract();
   const reviseContract = useReviseContract();
 
-  // Template state
-  const [contractDuration, setContractDuration] = useState<string>("3_months");
-  const [customDuration, setCustomDuration] = useState<string>("");
-  const [noticePeriod, setNoticePeriod] = useState<string>("30");
-  const [sellerLiabilityId, setSellerLiabilityId] = useState<string>("seller_standard");
-  const [buyerLiabilityId, setBuyerLiabilityId] = useState<string>("buyer_standard");
+  // ── Step 1: Product ──
+  const [productName, setProductName] = useState(listingName || "");
+  const [quantity, setQuantity] = useState("");
+  const [unit, setUnit] = useState("კგ");
+  const [quality, setQuality] = useState("სტანდარტული");
+  const [pricePerUnit, setPricePerUnit] = useState("");
+  const [specialConditions, setSpecialConditions] = useState("");
 
-  const selectedSellerTemplate = SELLER_LIABILITY_TEMPLATES.find(t => t.id === sellerLiabilityId)!;
-  const selectedBuyerTemplate = BUYER_LIABILITY_TEMPLATES.find(t => t.id === buyerLiabilityId)!;
+  // ── Step 2: Payment & Delivery ──
+  const [paymentMethod, setPaymentMethod] = useState("საბანკო გადარიცხვა");
+  const [paymentTiming, setPaymentTiming] = useState("7 სამ. დღე");
+  const [deliveryLocation, setDeliveryLocation] = useState("");
+  const [deliverySchedule, setDeliverySchedule] = useState("კვირაში ერთხელ");
+  const [deliveryStartDate, setDeliveryStartDate] = useState("");
+
+  // ── Step 3: Legal ──
+  const [contractDuration, setContractDuration] = useState("3_months");
+  const [customDuration, setCustomDuration] = useState("");
+  const [noticePeriod, setNoticePeriod] = useState("30");
+  const [sellerLiabilityId, setSellerLiabilityId] = useState("seller_standard");
+  const [buyerLiabilityId, setBuyerLiabilityId] = useState("buyer_standard");
+
+  const sellerTpl = SELLER_LIABILITY_TEMPLATES.find(t => t.id === sellerLiabilityId)!;
+  const buyerTpl = BUYER_LIABILITY_TEMPLATES.find(t => t.id === buyerLiabilityId)!;
 
   const getDurationLabel = () => {
-    if (contractDuration === "custom") return customDuration || "მომხმარებლის ვადა";
+    if (contractDuration === "custom") return customDuration || "—";
     return DURATION_OPTIONS.find(d => d.value === contractDuration)?.label ?? "3 თვე";
   };
 
-  const buildEnrichedPrompt = () => {
-    const parts = [naturalText.trim()];
-    parts.push(`\n\n— ხელშეკრულების ვადა: ${getDurationLabel()}`);
-    parts.push(`— ხელშეკრულებიდან გასვლის წინასწარი შეტყობინება: ${noticePeriod} კალენდარული დღე`);
-    parts.push(`\n— გამყიდველის (ფერმერის) პასუხისმგებლობის პირობა:\n${selectedSellerTemplate.text}`);
-    parts.push(`\n— მყიდველის (ბიზნესის) პასუხისმგებლობის პირობა:\n${selectedBuyerTemplate.text}`);
-    return parts.join("\n");
+  const totalPrice = (() => {
+    const q = parseFloat(quantity);
+    const p = parseFloat(pricePerUnit);
+    if (isNaN(q) || isNaN(p) || q <= 0 || p <= 0) return null;
+    return (q * p).toLocaleString("ka-GE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  })();
+
+  // Validation
+  const step1Valid = productName.trim().length > 0 && quantity.trim().length > 0 && pricePerUnit.trim().length > 0;
+  const step2Valid = deliveryLocation.trim().length > 0;
+
+  const buildPrompt = () => {
+    const lines = [
+      `პროდუქტი: ${productName}`,
+      `რაოდენობა: ${quantity} ${unit}`,
+      `ხარისხი: ${quality}`,
+      `ფასი: ${pricePerUnit} ₾/${unit}`,
+      totalPrice ? `ჯამური ღირებულება: ${totalPrice} ₾` : "",
+      `გადახდის მეთოდი: ${paymentMethod}`,
+      `გადახდის ვადა: ${paymentTiming} მიწოდებიდან`,
+      `მიწოდების ადგილი: ${deliveryLocation}`,
+      `მიწოდების განრიგი: ${deliverySchedule}`,
+      deliveryStartDate ? `მიწოდების დაწყება: ${deliveryStartDate}` : "",
+      specialConditions ? `დამატებითი პირობები: ${specialConditions}` : "",
+      "",
+      `ხელშეკრულების ვადა: ${getDurationLabel()}`,
+      `ხელშეკრულებიდან გასვლის შეტყობინება: ${noticePeriod} კალენდარული დღე`,
+      "",
+      `გამყიდველის (ფერმერის) პასუხისმგებლობა:`,
+      sellerTpl.text,
+      "",
+      `მყიდველის (ბიზნეს-კომპანიის) პასუხისმგებლობა:`,
+      buyerTpl.text,
+    ];
+    return lines.filter(Boolean).join("\n");
   };
 
-  const handleGenerate = useCallback(async () => {
+  const handleGenerate = async () => {
     setError(null);
     setStep("generating");
     try {
@@ -204,15 +356,15 @@ export default function ContractAssistantModal({
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          naturalText: buildEnrichedPrompt(),
+          naturalText: buildPrompt(),
           buyerName: user?.name || user?.login || "მყიდველი",
           sellerName: farmerName || "გამყიდველი",
-          listingName: listingName,
+          listingName: productName || listingName,
           city: "თბილისი",
           contractDuration: getDurationLabel(),
           noticePeriod: `${noticePeriod} კალენდარული დღე`,
-          sellerLiabilityTemplate: selectedSellerTemplate.text,
-          buyerLiabilityTemplate: selectedBuyerTemplate.text,
+          sellerLiabilityTemplate: sellerTpl.text,
+          buyerLiabilityTemplate: buyerTpl.text,
         }),
       });
       if (!res.ok) {
@@ -221,17 +373,12 @@ export default function ContractAssistantModal({
       }
       const data: AiResult = await res.json();
       setAiResult(data);
-      if (data.legalWarnings.length > 0) {
-        setStep("warnings");
-      } else {
-        setStep("preview");
-      }
+      setStep(data.legalWarnings.length > 0 ? "warnings" : "preview");
     } catch (e) {
       setError(e instanceof Error ? e.message : "გაუთვალისწინებელი შეცდომა");
-      setStep("input");
+      setStep("legal");
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [naturalText, user, farmerName, listingName, contractDuration, customDuration, noticePeriod, sellerLiabilityId, buyerLiabilityId]);
+  };
 
   const handlePrint = () => {
     if (!aiResult) return;
@@ -239,28 +386,25 @@ export default function ContractAssistantModal({
     if (!win) return;
     win.document.write(`<!DOCTYPE html><html lang="ka"><head><meta charset="UTF-8">
       <title>კონტრაქტი №${aiResult.contractNumber}</title>
-      <style>
-        @media print { body { margin: 0; } }
-        body { font-family: 'Sylfaen', 'Georgia', serif; }
-      </style>
+      <style>@media print{body{margin:0}}body{font-family:'Sylfaen','Georgia',serif}</style>
     </head><body>${aiResult.contractHtml}</body></html>`);
     win.document.close();
     win.focus();
-    setTimeout(() => { win.print(); }, 500);
+    setTimeout(() => win.print(), 500);
   };
 
   const handleSend = () => {
     if (!aiResult) return;
-    const fullRequest = [naturalText, sendNote && `შენიშვნა: ${sendNote}`].filter(Boolean).join("\n");
+    const fullRequest = [buildPrompt(), sendNote && `შენიშვნა: ${sendNote}`].filter(Boolean).join("\n");
     const sharedFields = {
       naturalLanguageRequest: fullRequest,
-      productName: aiResult.extractedParams.productName || undefined,
-      quantity: aiResult.extractedParams.quantity || undefined,
-      unit: aiResult.extractedParams.unit || undefined,
-      pricePerUnit: aiResult.extractedParams.pricePerUnit || undefined,
-      deliverySchedule: aiResult.extractedParams.deliverySchedule || undefined,
-      deliveryLocation: aiResult.extractedParams.deliveryLocation || undefined,
-      paymentTerms: aiResult.extractedParams.paymentTerms || undefined,
+      productName: productName || aiResult.extractedParams.productName || undefined,
+      quantity: quantity || aiResult.extractedParams.quantity || undefined,
+      unit: unit || aiResult.extractedParams.unit || undefined,
+      pricePerUnit: pricePerUnit || aiResult.extractedParams.pricePerUnit || undefined,
+      deliverySchedule: deliverySchedule || aiResult.extractedParams.deliverySchedule || undefined,
+      deliveryLocation: deliveryLocation || aiResult.extractedParams.deliveryLocation || undefined,
+      paymentTerms: `${paymentMethod}, ${paymentTiming}`,
       draftGeorgian: aiResult.contractHtml || undefined,
     };
     const onSuccess = (contractId: string) => {
@@ -270,26 +414,21 @@ export default function ContractAssistantModal({
       setStep("sent");
     };
     if (isRevision && existingContractId) {
-      reviseContract.mutate(
-        { contractId: existingContractId, data: sharedFields },
-        { onSuccess: () => onSuccess(existingContractId) }
-      );
+      reviseContract.mutate({ contractId: existingContractId, data: sharedFields }, { onSuccess: () => onSuccess(existingContractId) });
     } else {
-      createContract.mutate(
-        { data: { conversationId, listingId: listingId || undefined, ...sharedFields } },
-        { onSuccess: (data) => onSuccess(data.id) }
-      );
+      createContract.mutate({ data: { conversationId, listingId: listingId || undefined, ...sharedFields } }, { onSuccess: (data) => onSuccess(data.id) });
     }
   };
 
   const isPending = isRevision ? reviseContract.isPending : createContract.isPending;
 
-  const STEPS_ORDERED: Step[] = ["input", "templates", "generating", "preview", "confirm"];
-  const stepIndex = STEPS_ORDERED.indexOf(step);
+  const PROGRESS_STEPS: Step[] = ["product", "payment_delivery", "legal", "generating", "preview"];
+  const PROGRESS_LABELS = ["პროდუქტი", "გადახდა · მიწ.", "პირობები", "გენ.", "გადახ."];
+  const progressIdx = PROGRESS_STEPS.indexOf(step === "warnings" ? "preview" : step);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-background rounded-t-3xl sm:rounded-3xl w-full sm:max-w-3xl max-h-[95vh] flex flex-col shadow-2xl">
+      <div className="bg-background rounded-t-3xl sm:rounded-3xl w-full sm:max-w-2xl max-h-[95vh] flex flex-col shadow-2xl">
 
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border/60 shrink-0">
@@ -311,100 +450,209 @@ export default function ContractAssistantModal({
           </button>
         </div>
 
-        {/* Step indicator */}
+        {/* Progress */}
         {step !== "sent" && (
           <div className="px-5 pt-3 pb-0 shrink-0">
             <div className="flex gap-1.5">
-              {STEPS_ORDERED.map((s, i) => (
-                <div key={s} className={`h-1 flex-1 rounded-full transition-colors ${
-                  stepIndex >= i ? "bg-primary" : "bg-muted"
+              {PROGRESS_STEPS.map((_, i) => (
+                <div key={i} className={`h-1 flex-1 rounded-full transition-colors ${
+                  progressIdx >= i ? "bg-primary" : "bg-muted"
                 }`} />
               ))}
             </div>
             <div className="flex justify-between text-[10px] text-muted-foreground mt-1 px-0.5">
-              <span>მოთხოვნა</span>
-              <span>შაბლონები</span>
-              <span>გენერაცია</span>
-              <span>გადახედვა</span>
-              <span>გაგზავნა</span>
+              {PROGRESS_LABELS.map((l, i) => (
+                <span key={i} className={progressIdx === i ? "text-primary font-semibold" : ""}>{l}</span>
+              ))}
             </div>
           </div>
         )}
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
 
-          {/* ── Step: Input ─────────────────────────────────── */}
-          {step === "input" && (
-            <div className="space-y-4">
-              <div className="text-sm text-muted-foreground space-y-1">
-                <p className="font-medium text-foreground">აღწერეთ თქვენი მოთხოვნა ბუნებრივ ენაზე</p>
-                <p>სისტემა გაანალიზებს ტექსტს და გადაიყვანს სრულ სამართლებრივ ხელშეკრულებად საქართველოს კანონმდებლობის შესაბამისად.</p>
+          {/* ══ Step 1: Product ══════════════════════════════════ */}
+          {step === "product" && (
+            <div className="space-y-5">
+              <div className="flex items-center gap-2 mb-1">
+                <Package className="w-4 h-4 text-primary" />
+                <h3 className="font-bold text-base">პროდუქტი და ფასი</h3>
               </div>
 
-              <textarea
-                value={naturalText}
-                onChange={(e) => setNaturalText(e.target.value)}
-                placeholder={"მაგ: მინდა შეუკვეთო 500 კგ პომიდორი, კვირაში ერთხელ. " +
-                  "ფასი — 2.50 ₾/კგ, გადახდა მიწოდებიდან 7 სამუშაო დღის ვადაში. " +
-                  "მიწოდება ვარკეთილში. (პასუხისმგებლობა და ვადა — შემდეგ ნაბიჯში)"}
-                className="w-full min-h-[140px] p-4 rounded-xl border border-border bg-muted/30 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
-              />
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                {[
-                  ["📦", "პროდუქტი და რაოდენობა"],
-                  ["💰", "ფასი და გადახდა"],
-                  ["🚚", "მიწოდება და ადგილი"],
-                  ["📋", "სპეციალური პირობები"],
-                  ["⚖️", "პასუხ. — შემდეგ ნაბიჯში"],
-                  ["📅", "ვადა — შემდეგ ნაბიჯში"],
-                ].map(([icon, label]) => (
-                  <div key={label} className="flex items-center gap-1.5 p-2 bg-muted/40 rounded-lg text-muted-foreground">
-                    <span>{icon}</span><span>{label}</span>
-                  </div>
-                ))}
-              </div>
-
-              {error && (
-                <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <p>{error}</p>
+              {/* Product name */}
+              <div>
+                <FieldLabel required>პროდუქტის სახელი</FieldLabel>
+                <Input
+                  value={productName}
+                  onChange={setProductName}
+                  placeholder="მაგ: პომიდორი, კიტრი, ყურძენი..."
+                />
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {COMMON_PRODUCTS.slice(0, 12).map(p => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setProductName(p)}
+                      className={`px-2.5 py-1 rounded-lg text-xs border transition-all ${
+                        productName === p
+                          ? "border-primary bg-primary/10 text-primary font-semibold"
+                          : "border-border hover:border-primary/40 text-muted-foreground"
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
                 </div>
+              </div>
+
+              {/* Quantity + Unit */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <FieldLabel required>რაოდენობა</FieldLabel>
+                  <Input
+                    type="number"
+                    value={quantity}
+                    onChange={setQuantity}
+                    placeholder="500"
+                    min="0"
+                    step="0.01"
+                  />
+                </div>
+                <div>
+                  <FieldLabel required>ერთეული</FieldLabel>
+                  <Chips options={UNIT_OPTIONS} value={unit} onChange={setUnit} />
+                </div>
+              </div>
+
+              {/* Quality */}
+              <div>
+                <FieldLabel>ხარისხი / სტანდარტი</FieldLabel>
+                <Chips options={QUALITY_OPTIONS} value={quality} onChange={setQuality} />
+              </div>
+
+              {/* Price */}
+              <div>
+                <FieldLabel required>ფასი ერთეულზე (₾)</FieldLabel>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₾</span>
+                  <input
+                    type="number"
+                    value={pricePerUnit}
+                    onChange={e => setPricePerUnit(e.target.value)}
+                    placeholder="2.50"
+                    min="0"
+                    step="0.01"
+                    className="w-full border border-border rounded-xl pl-8 pr-4 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
+                  />
+                </div>
+                {totalPrice && (
+                  <div className="mt-2 px-3 py-2 bg-primary/5 border border-primary/20 rounded-lg text-sm">
+                    <span className="text-muted-foreground">სავარ. ჯამი: </span>
+                    <strong className="text-primary">{totalPrice} ₾</strong>
+                    <span className="text-muted-foreground"> ({quantity} {unit} × {pricePerUnit} ₾)</span>
+                  </div>
+                )}
+                <FieldHint>ხელშეკრულების ჯამური ღირებულება ავტომ. გამოითვლება</FieldHint>
+              </div>
+
+              {/* Special conditions */}
+              <div>
+                <FieldLabel>დამატებითი მოთხოვნები (სურვ.)</FieldLabel>
+                <textarea
+                  value={specialConditions}
+                  onChange={e => setSpecialConditions(e.target.value)}
+                  placeholder="მაგ: სპეციფიკური შეფუთვა, ტემპ. რეჟიმი, სერთ-ტები..."
+                  className="w-full min-h-[72px] p-3 rounded-xl border border-border bg-muted/30 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+
+              {!step1Valid && (productName || quantity || pricePerUnit) && (
+                <p className="text-xs text-amber-600 flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5" /> შეავსეთ სავ. ველები — პროდ., რაოდ., ფასი
+                </p>
               )}
             </div>
           )}
 
-          {/* ── Step: Templates ─────────────────────────────── */}
-          {step === "templates" && (
+          {/* ══ Step 2: Payment & Delivery ══════════════════════ */}
+          {step === "payment_delivery" && (
+            <div className="space-y-5">
+              <div className="flex items-center gap-2 mb-1">
+                <CreditCard className="w-4 h-4 text-primary" />
+                <h3 className="font-bold text-base">გადახდა</h3>
+              </div>
+
+              {/* Payment method */}
+              <div>
+                <FieldLabel>გადახდის მეთოდი</FieldLabel>
+                <Chips options={PAYMENT_METHOD_OPTIONS} value={paymentMethod} onChange={setPaymentMethod} />
+              </div>
+
+              {/* Payment timing */}
+              <div>
+                <FieldLabel>გადახდის ვადა (მიწოდებიდან)</FieldLabel>
+                <Chips options={PAYMENT_TIMING_OPTIONS} value={paymentTiming} onChange={setPaymentTiming} />
+                <FieldHint>გადახდა მოხდება მიწოდებიდან ამ ვადის განმ-ში</FieldHint>
+              </div>
+
+              <div className="border-t border-border/60 pt-4">
+                <div className="flex items-center gap-2 mb-4">
+                  <Truck className="w-4 h-4 text-primary" />
+                  <h3 className="font-bold text-base">მიწოდება</h3>
+                </div>
+
+                {/* Delivery location */}
+                <div className="mb-5">
+                  <FieldLabel required>მიწოდების მისამართი</FieldLabel>
+                  <Input
+                    value={deliveryLocation}
+                    onChange={setDeliveryLocation}
+                    placeholder="მაგ: თბილისი, ვარკეთილი, ბოტ-ლო ბაზარი"
+                  />
+                  <FieldHint>ქალაქი, უბანი ან ზუსტი მისამართი</FieldHint>
+                </div>
+
+                {/* Delivery schedule */}
+                <div className="mb-5">
+                  <FieldLabel>მიწოდების განრიგი</FieldLabel>
+                  <Chips options={DELIVERY_SCHEDULE_OPTIONS} value={deliverySchedule} onChange={setDeliverySchedule} />
+                </div>
+
+                {/* Delivery start date */}
+                <div>
+                  <FieldLabel>მიწოდების დაწყების თარიღი (სურვ.)</FieldLabel>
+                  <input
+                    type="date"
+                    value={deliveryStartDate}
+                    onChange={e => setDeliveryStartDate(e.target.value)}
+                    className="w-full border border-border rounded-xl px-4 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
+                  />
+                </div>
+              </div>
+
+              {!step2Valid && deliveryLocation === "" && (
+                <p className="text-xs text-amber-600 flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5" /> მიუთითეთ მიწოდების მისამართი
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* ══ Step 3: Legal ════════════════════════════════════ */}
+          {step === "legal" && (
             <div className="space-y-6">
 
-              {/* Contract duration */}
+              {/* Duration */}
               <div>
-                <div className="flex items-center gap-2 mb-3">
+                <div className="flex items-center gap-2 mb-2">
                   <Calendar className="w-4 h-4 text-primary" />
-                  <h3 className="font-semibold text-base">ხელშეკრულების ვადა</h3>
+                  <FieldLabel>ხელშეკრულების ვადა</FieldLabel>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {DURATION_OPTIONS.map(opt => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setContractDuration(opt.value)}
-                      className={`px-4 py-2 rounded-xl border text-sm font-medium transition-all ${
-                        contractDuration === opt.value
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border hover:border-primary/40"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                <Chips options={DURATION_OPTIONS} value={contractDuration} onChange={setContractDuration} />
                 {contractDuration === "custom" && (
                   <input
                     type="text"
-                    placeholder="მაგ: 18 თვე, 2025 წლის 31 დეკემბრამდე..."
+                    placeholder="მაგ: 18 თვე, 2026 წ. 31 დეკ-მდე..."
                     value={customDuration}
                     onChange={e => setCustomDuration(e.target.value)}
                     className="mt-3 w-full border border-border rounded-xl px-4 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -414,37 +662,19 @@ export default function ContractAssistantModal({
 
               {/* Notice period */}
               <div>
-                <div className="flex items-center gap-2 mb-3">
+                <div className="flex items-center gap-2 mb-1">
                   <Clock className="w-4 h-4 text-primary" />
-                  <h3 className="font-semibold text-base">ხელშეკრულებიდან გასვლის წინასწარი შეტყობინება</h3>
+                  <FieldLabel>წინასწარი შეტყობინება ხელშ-დან გასვლამდე</FieldLabel>
                 </div>
-                <p className="text-xs text-muted-foreground mb-3">
-                  რამდენი დღით ადრე უნდა გაფრთხილდეს მეორე მხარე, თუ ერთ-ერთი მხარე ხელშეკრულებას წყვეტს
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {NOTICE_OPTIONS.map(opt => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setNoticePeriod(opt.value)}
-                      className={`px-4 py-2 rounded-xl border text-sm font-medium transition-all ${
-                        noticePeriod === opt.value
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border hover:border-primary/40"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                <FieldHint className="mb-2">რამდენი დღით ადრე უნდა გაფრთხილდეს მეორე მხარე</FieldHint>
+                <Chips options={NOTICE_OPTIONS} value={noticePeriod} onChange={setNoticePeriod} />
               </div>
 
               {/* Seller liability */}
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <ShieldAlert className="w-4 h-4 text-amber-500" />
-                  <h3 className="font-semibold text-base">ფერმერის პასუხისმგებლობა</h3>
-                  <span className="text-xs text-muted-foreground">(მიწოდების დარღვევის შემთხვევაში)</span>
+                  <h3 className="font-semibold text-sm">ფერმერის პასუხ. მიწოდ. დარღვევისას</h3>
                 </div>
                 <div className="space-y-2">
                   {SELLER_LIABILITY_TEMPLATES.map(t => (
@@ -452,24 +682,22 @@ export default function ContractAssistantModal({
                       key={t.id}
                       type="button"
                       onClick={() => setSellerLiabilityId(t.id)}
-                      className={`w-full p-4 rounded-xl border-2 text-left transition-all ${
-                        sellerLiabilityId === t.id
-                          ? `${SEVERITY_COLORS[t.severity]} border-opacity-100`
-                          : "border-border hover:border-primary/30"
+                      className={`w-full p-3.5 rounded-xl border-2 text-left transition-all ${
+                        sellerLiabilityId === t.id ? SEVERITY_COLORS[t.severity] : "border-border hover:border-primary/30"
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2 mb-1.5">
-                        <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                        <div className="flex items-center gap-2">
                           <span className="font-semibold text-sm">{t.label}</span>
-                          <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${SEVERITY_TAG_COLORS[t.severity]}`}>{t.tag}</span>
+                          <span className={`text-[11px] px-1.5 py-0.5 rounded font-medium ${SEVERITY_TAG[t.severity]}`}>{t.tag}</span>
                         </div>
                         {sellerLiabilityId === t.id && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
                       </div>
-                      <p className="text-xs text-muted-foreground mb-1">{t.description}</p>
-                      <p className="text-[11px] text-muted-foreground/70 italic">{t.legalBasis}</p>
+                      <p className="text-xs text-muted-foreground">{t.description}</p>
+                      <p className="text-[11px] text-muted-foreground/60 italic mt-0.5">{t.legalBasis}</p>
                       {sellerLiabilityId === t.id && (
-                        <div className="mt-3 pt-3 border-t border-border/60">
-                          <p className="text-xs text-foreground/80 leading-relaxed">{t.text}</p>
+                        <div className="mt-2.5 pt-2.5 border-t border-border/50 text-xs text-foreground/80 leading-relaxed">
+                          {t.text}
                         </div>
                       )}
                     </button>
@@ -481,8 +709,7 @@ export default function ContractAssistantModal({
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <ShieldCheck className="w-4 h-4 text-blue-500" />
-                  <h3 className="font-semibold text-base">ბიზნეს-მყიდველის პასუხისმგებლობა</h3>
-                  <span className="text-xs text-muted-foreground">(გადახდის დარღვევის შემთხვევაში)</span>
+                  <h3 className="font-semibold text-sm">ბიზნეს-მყიდველის პასუხ. გადახდ. დარღ-სას</h3>
                 </div>
                 <div className="space-y-2">
                   {BUYER_LIABILITY_TEMPLATES.map(t => (
@@ -490,24 +717,22 @@ export default function ContractAssistantModal({
                       key={t.id}
                       type="button"
                       onClick={() => setBuyerLiabilityId(t.id)}
-                      className={`w-full p-4 rounded-xl border-2 text-left transition-all ${
-                        buyerLiabilityId === t.id
-                          ? `${SEVERITY_COLORS[t.severity]} border-opacity-100`
-                          : "border-border hover:border-primary/30"
+                      className={`w-full p-3.5 rounded-xl border-2 text-left transition-all ${
+                        buyerLiabilityId === t.id ? SEVERITY_COLORS[t.severity] : "border-border hover:border-primary/30"
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2 mb-1.5">
-                        <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                        <div className="flex items-center gap-2">
                           <span className="font-semibold text-sm">{t.label}</span>
-                          <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${SEVERITY_TAG_COLORS[t.severity]}`}>{t.tag}</span>
+                          <span className={`text-[11px] px-1.5 py-0.5 rounded font-medium ${SEVERITY_TAG[t.severity]}`}>{t.tag}</span>
                         </div>
                         {buyerLiabilityId === t.id && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
                       </div>
-                      <p className="text-xs text-muted-foreground mb-1">{t.description}</p>
-                      <p className="text-[11px] text-muted-foreground/70 italic">{t.legalBasis}</p>
+                      <p className="text-xs text-muted-foreground">{t.description}</p>
+                      <p className="text-[11px] text-muted-foreground/60 italic mt-0.5">{t.legalBasis}</p>
                       {buyerLiabilityId === t.id && (
-                        <div className="mt-3 pt-3 border-t border-border/60">
-                          <p className="text-xs text-foreground/80 leading-relaxed">{t.text}</p>
+                        <div className="mt-2.5 pt-2.5 border-t border-border/50 text-xs text-foreground/80 leading-relaxed">
+                          {t.text}
                         </div>
                       )}
                     </button>
@@ -515,47 +740,54 @@ export default function ContractAssistantModal({
                 </div>
               </div>
 
-              {/* Summary card */}
+              {/* Summary */}
               <div className="bg-muted/40 rounded-xl p-4 border border-border/60 space-y-1.5 text-sm">
-                <p className="font-semibold text-xs uppercase tracking-wide text-muted-foreground mb-2">შერჩეული პარამეტრები</p>
-                <div className="flex gap-2"><Scale className="w-4 h-4 text-primary shrink-0 mt-0.5" /><span><strong>ვადა:</strong> {getDurationLabel()}</span></div>
-                <div className="flex gap-2"><Clock className="w-4 h-4 text-primary shrink-0 mt-0.5" /><span><strong>შეტყობინება:</strong> {noticePeriod} კალენდარული დღე</span></div>
-                <div className="flex gap-2"><ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" /><span><strong>ფერმერი:</strong> {selectedSellerTemplate.label}</span></div>
-                <div className="flex gap-2"><ShieldCheck className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" /><span><strong>მყიდველი:</strong> {selectedBuyerTemplate.label}</span></div>
+                <p className="font-semibold text-xs uppercase tracking-wide text-muted-foreground mb-2">შეჯამება</p>
+                <div className="flex gap-2"><Package className="w-4 h-4 text-primary shrink-0 mt-0.5" /><span><strong>{productName}</strong> — {quantity} {unit} × {pricePerUnit} ₾{totalPrice ? ` = ${totalPrice} ₾` : ""}</span></div>
+                <div className="flex gap-2"><Truck className="w-4 h-4 text-primary shrink-0 mt-0.5" /><span>{deliveryLocation} · {deliverySchedule}</span></div>
+                <div className="flex gap-2"><CreditCard className="w-4 h-4 text-primary shrink-0 mt-0.5" /><span>{paymentMethod} · {paymentTiming}</span></div>
+                <div className="flex gap-2"><Calendar className="w-4 h-4 text-primary shrink-0 mt-0.5" /><span>{getDurationLabel()} · შეტყობ: {noticePeriod} დღე</span></div>
+                <div className="flex gap-2"><ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" /><span>ფერმ.: {sellerTpl.label}</span></div>
+                <div className="flex gap-2"><ShieldCheck className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" /><span>მყიდ.: {buyerTpl.label}</span></div>
               </div>
+
+              {error && (
+                <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <p>{error}</p>
+                </div>
+              )}
             </div>
           )}
 
-          {/* ── Step: Generating ────────────────────────────── */}
+          {/* ══ Generating ═══════════════════════════════════════ */}
           {step === "generating" && (
             <div className="flex flex-col items-center justify-center py-12 gap-4">
               <div className="p-4 bg-primary/10 rounded-full">
                 <Loader2 className="w-10 h-10 text-primary animate-spin" />
               </div>
               <div className="text-center">
-                <p className="font-semibold text-lg">ხელოვნური ინტელექტი ამუშავებს...</p>
+                <p className="font-semibold text-lg">AI ამზადებს ხელშეკრულებას...</p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  ვაანალიზებ მოთხოვნას საქართველოს კანონმდებლობის საფუძველზე
+                  საქართველოს სამოქალაქო კოდექსის საფუძველზე
                 </p>
               </div>
-              <div className="flex flex-col gap-2 text-xs text-muted-foreground mt-2 text-center">
-                <p>• სამოქალაქო კოდექსის შემოწმება</p>
-                <p>• პასუხისმგებლობის პირობების ჩართვა</p>
-                <p>• ოფიციალური ხელშეკრულების შექმნა</p>
+              <div className="flex flex-col gap-1.5 text-xs text-muted-foreground mt-2 text-center">
+                <p>• პარამეტრების ანალიზი</p>
+                <p>• პასუხისმგებლობის მუხლების ჩართვა</p>
+                <p>• ოფიციალური HTML დოკუმენტის გენ.</p>
               </div>
             </div>
           )}
 
-          {/* ── Step: Legal Warnings ────────────────────────── */}
+          {/* ══ Warnings ══════════════════════════════════════════ */}
           {step === "warnings" && aiResult && (
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-amber-700">
                 <AlertTriangle className="w-5 h-5" />
                 <h3 className="font-semibold">სამართლებრივი გაფრთხილება</h3>
               </div>
-              <p className="text-sm text-muted-foreground">
-                AI-ს ანალიზის შედეგად გამოვლინდა შემდეგი საკითხები. გაეცანით და გადაწყვიტეთ — გსურთ კვლავ გააგრძელოთ:
-              </p>
+              <p className="text-sm text-muted-foreground">AI-ს ანალიზის შედეგად გამოვლინდა შემდეგი საკითხები:</p>
               <div className="space-y-2">
                 {aiResult.legalWarnings.map((w, i) => (
                   <div key={i} className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-xl">
@@ -571,12 +803,12 @@ export default function ContractAssistantModal({
                   onChange={(e) => setWarningsAcknowledged(e.target.checked)}
                   className="w-4 h-4 rounded"
                 />
-                <span className="text-sm">გაეცანი გაფრთხილებებს და მაინც მინდა გავაგრძელო კონტრაქტის შექმნა</span>
+                <span className="text-sm">გავეცანი და მაინც გსურს გაგრძელება</span>
               </label>
             </div>
           )}
 
-          {/* ── Step: Preview ───────────────────────────────── */}
+          {/* ══ Preview ═══════════════════════════════════════════ */}
           {step === "preview" && aiResult && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -584,53 +816,45 @@ export default function ContractAssistantModal({
                   <p className="font-semibold">ხელშეკრულება №{aiResult.contractNumber}</p>
                   <p className="text-xs text-muted-foreground">{aiResult.contractDate}</p>
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={handlePrint}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded-lg hover:bg-muted transition-colors"
-                  >
-                    <Printer className="w-3.5 h-3.5" /> ამობეჭდვა
-                  </button>
-                </div>
+                <button
+                  onClick={handlePrint}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded-lg hover:bg-muted transition-colors"
+                >
+                  <Printer className="w-3.5 h-3.5" /> ამობეჭდვა
+                </button>
               </div>
 
-              {/* Contract preview */}
               <div
                 ref={previewRef}
                 className="border border-border rounded-xl overflow-hidden bg-white"
-                style={{ maxHeight: "480px", overflowY: "auto" }}
+                style={{ maxHeight: "440px", overflowY: "auto" }}
               >
-                <div
-                  dangerouslySetInnerHTML={{ __html: aiResult.contractHtml }}
-                  className="contract-preview-content"
-                />
+                <div dangerouslySetInnerHTML={{ __html: aiResult.contractHtml }} className="contract-preview-content" />
               </div>
 
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-muted-foreground block">
-                  დამატებითი შენიშვნა ფერმერისთვის (სურვილისამებრ)
+              <div>
+                <label className="text-xs font-medium text-muted-foreground block mb-1.5">
+                  შენიშვნა ფერმერისთვის (სურვ.)
                 </label>
                 <textarea
                   value={sendNote}
                   onChange={(e) => setSendNote(e.target.value)}
-                  placeholder="შენიშვნა ფერმერისთვის..."
-                  className="w-full min-h-[60px] p-3 rounded-xl border border-border bg-muted/30 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  placeholder="შენიშვნა..."
+                  className="w-full min-h-[56px] p-3 rounded-xl border border-border bg-muted/30 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
 
-              {/* AI disclaimer */}
               <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-xl">
                 <AlertTriangle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                 <p className="text-xs text-blue-800">
-                  ეს ხელშეკრულება შეიქმნა ხელოვნური ინტელექტის მიერ საქართველოს კანონმდებლობის
-                  საფუძველზე. AgroLink პასუხს არ აგებს დოკუმენტის სრულ სამართლებრივ სისწორეზე.
-                  <strong> სასურველია, გადახედოს პროფესიონალი იურისტი.</strong>
+                  ხელშეკრულება AI-ის მიერ შეიქმნა. AgroLink არ აგებს სამ. სისწორეზე პასუხს.
+                  <strong> სასურველია, გადახედოს პროფ. იურისტმა.</strong>
                 </p>
               </div>
             </div>
           )}
 
-          {/* ── Step: Sent ──────────────────────────────────── */}
+          {/* ══ Sent ══════════════════════════════════════════════ */}
           {step === "sent" && (
             <div className="space-y-6 py-4">
               <div className="text-center">
@@ -642,27 +866,15 @@ export default function ContractAssistantModal({
                   {farmerName ? `${farmerName}-ს` : "ფერმერს"} მოვაწოდეთ ხელშეკრულება განხილვისთვის.
                 </p>
               </div>
-
-              {/* Signing instructions */}
               <div className="bg-muted/30 border border-border rounded-xl p-4 space-y-3 text-sm">
-                <p className="font-semibold text-base">ხელშეკრულების გამოყენება:</p>
+                <p className="font-semibold">ხელშეკრულების გამოყენება:</p>
                 <div className="space-y-2 text-muted-foreground">
-                  <div className="flex gap-2">
-                    <span className="font-bold text-foreground">🖨️ ფიზიკურად:</span>
-                    <span>ამობეჭდეთ ხელშეკრულება, ორივე მხარემ ხელი მოაწეროს და ბეჭედი დაადოს. ინახეთ ორი ეგზემპლარი.</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="font-bold text-foreground">💻 ელექტრონულად:</span>
-                    <span>გამოიყენეთ <strong>Signify</strong> (signify.ge) ან სხვა ელექტრონული ხელმოწერის პლატფორმა, რომელიც საქართველოს კანონმდებლობით აღიარებულია.</span>
-                  </div>
+                  <p><strong className="text-foreground">🖨️ ფიზიკურად:</strong> ამობეჭდეთ, ორივე მხარემ ხელი მოაწეროს, ბეჭედი. ინახეთ 2 ეგზ.</p>
+                  <p><strong className="text-foreground">💻 ელ-ად:</strong> <strong>Signify</strong> (signify.ge) ან სხვა კანონაღ. ელ. ხელმ. პლ-ა.</p>
                 </div>
-                <div className="flex items-start gap-2 mt-2 p-2 bg-amber-50 border border-amber-200 rounded-lg">
+                <div className="flex items-start gap-2 p-2 bg-amber-50 border border-amber-200 rounded-lg">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <p className="text-xs text-amber-800">
-                    <strong>გაფრთხილება:</strong> AgroLink არ აგებს პასუხს ხელშეკრულების
-                    სამართლებრივ სისწორეზე — დოკუმენტი AI-ის მიერ შეიქმნა. შეიძლება იყოს
-                    შეცდომები. სასურველია, პროფესიონალმა იურისტმა გადახედოს ხელმოწერამდე.
-                  </p>
+                  <p className="text-xs text-amber-800">AI-ის მიერ შექმნილი — სასურ. გადახ. იურისტმა ხელმ-მდე.</p>
                 </div>
               </div>
             </div>
@@ -671,19 +883,31 @@ export default function ContractAssistantModal({
 
         {/* Footer */}
         <div className="p-5 border-t border-border/60 shrink-0 flex gap-3 justify-between">
-          {step === "input" && (
+
+          {step === "product" && (
             <>
               <Button variant="outline" onClick={onClose}>გაუქმება</Button>
-              <Button onClick={() => setStep("templates")} disabled={naturalText.trim().length < 10}>
-                შემდეგი — შაბლონები <ChevronRight className="w-4 h-4 ml-1" />
+              <Button onClick={() => setStep("payment_delivery")} disabled={!step1Valid}>
+                შემდეგი <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
             </>
           )}
 
-          {step === "templates" && (
+          {step === "payment_delivery" && (
             <>
-              <Button variant="outline" onClick={() => setStep("input")}>
-                <RotateCcw className="w-4 h-4 mr-1" /> უკან
+              <Button variant="outline" onClick={() => setStep("product")}>
+                <ChevronLeft className="w-4 h-4 mr-1" /> უკან
+              </Button>
+              <Button onClick={() => setStep("legal")} disabled={!step2Valid}>
+                შემდეგი <ChevronRight className="w-4 h-4 ml-1" />
+              </Button>
+            </>
+          )}
+
+          {step === "legal" && (
+            <>
+              <Button variant="outline" onClick={() => setStep("payment_delivery")}>
+                <ChevronLeft className="w-4 h-4 mr-1" /> უკან
               </Button>
               <Button onClick={handleGenerate}>
                 <Scale className="w-4 h-4 mr-2" /> AI-ს გენერაცია
@@ -699,7 +923,7 @@ export default function ContractAssistantModal({
 
           {step === "warnings" && (
             <>
-              <Button variant="outline" onClick={() => setStep("templates")}>
+              <Button variant="outline" onClick={() => setStep("legal")}>
                 <RotateCcw className="w-4 h-4 mr-1" /> შეცვლა
               </Button>
               <Button onClick={() => setStep("preview")} disabled={!warningsAcknowledged}>
@@ -710,7 +934,7 @@ export default function ContractAssistantModal({
 
           {step === "preview" && (
             <>
-              <Button variant="outline" onClick={() => setStep("templates")}>
+              <Button variant="outline" onClick={() => setStep("legal")}>
                 <RotateCcw className="w-4 h-4 mr-1" /> ხელახლა
               </Button>
               <Button onClick={handleSend} disabled={isPending}>
