@@ -187,6 +187,7 @@ export default function ListingCreationWizard() {
   const [docs, setDocs] = useState<DocEntry[]>([]);
   const [newDocType, setNewDocType] = useState<DocType>("license");
   const [autosaving, setAutosaving] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [categorySearch, setCategorySearch] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const lastAutosave = useRef<Record<string, unknown>>({});
@@ -372,6 +373,7 @@ export default function ListingCreationWizard() {
 
   const handleCreateDraft = async () => {
     const data = form.getValues();
+    setCreateError(null);
     try {
       const res = await createListing.mutateAsync({
         data: {
@@ -388,7 +390,9 @@ export default function ListingCreationWizard() {
       setCreatedId(res.id);
       lastAutosave.current = { categoryId: data.categoryId };
       setStep(s => Math.min(s + 1, TOTAL_STEPS));
-    } catch (_) {
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "განცხადების შექმნა ვერ მოხერხდა";
+      setCreateError(msg);
     }
   };
 
@@ -1210,6 +1214,14 @@ export default function ListingCreationWizard() {
             </div>
           )}
         </Card>
+
+        {/* Error display */}
+        {createError && (
+          <div className="mt-4 flex items-start gap-2 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-xl px-4 py-3">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{createError}</span>
+          </div>
+        )}
 
         {/* Navigation */}
         {step < TOTAL_STEPS && (

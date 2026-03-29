@@ -59,6 +59,9 @@ artifacts-monorepo/
 - **Verification** — KYC verification center
 - **Market Prices** — Reference price data
 - **Admin panel** — `/admin` — Demo mode toggle, subscription price editor, user/listing moderation nav
+- **Admin listings moderation** — `/admin/listings` — Full listing management: approve pending listings, set moderation status (active/flagged/under_review/removed), add admin notes
+- **Admin user management** — `/admin/users` — User list with roles, moderation status controls (active/warned/suspended/banned), admin notes
+- **Admin reports** — `/admin/reports` — User reports/complaints queue with resolve/dismiss actions
 - **Analytics** — `/analytics` — Charts for category, region, price breakdown + personal stats
 - **Public Profiles** — `/users/:userId` — Public farmer/business profile with listings and reviews
 - **Saved Items** — Bookmark listings
@@ -67,7 +70,8 @@ artifacts-monorepo/
 ## Database Tables
 
 - `system_settings` — Key/value store: `demo_mode`, `farmer_subscription_price`, `business_subscription_price`
-- `product_categories` — 15 Georgian agricultural categories (seeded)
+- `product_categories` — 15 Georgian agricultural categories with emoji icons (🥦🍎🌾🥛🥩🐟🌿🌰🍯🍷🥚🍄🌸🌱🌽), Georgian-only names (seeded)
+- `products` — 51 Georgian agricultural products across all 15 categories (seeded)
 - `regions` — 12 Georgian regions with `name_ka` Georgian names (seeded)
 - `municipalities` — 18 municipalities seeded
 
@@ -84,6 +88,12 @@ artifacts-monorepo/
 - `market` — Market price reference
 - `verification` — KYC records
 - `uploads` — File upload tracking
+
+## Important Notes
+
+- **API client structure**: `lib/api-client-react/src/custom-hooks.ts` must NOT re-export hooks or types that are already generated in `generated/api.ts` or `generated/api.schemas.ts`. After running codegen, check for conflicts using: `grep -n "^export" custom-hooks.ts | awk '{print $3}' | while read name; do grep -q "$name" generated/api.ts && echo "CONFLICT: $name"; done`
+- **Listing wizard**: 15-step creation flow; creates draft on step 1→2 transition via POST /listings, then autosaves on each step. Draft ID stored in `createdId` state. Publish sends to pending_review status.
+- **Admin check**: `checkAdmin()` in admin routes checks the `isAdmin` flag on the user record (set separately in DB, not just via role).
 
 ## Development Commands
 
