@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { ListingCard } from "@/components/shared/ListingCard";
+import { ReliabilityBadge } from "@/components/shared/ReliabilityBadge";
+import { ReliabilityScoreBreakdown } from "@/components/shared/ReliabilityScoreBreakdown";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
 
 const AGRICULTURE_LABELS: Record<string, string> = {
@@ -178,6 +180,7 @@ export default function PublicProfile() {
                     ვერიფიცირებული
                   </Badge>
                 )}
+                {isFarmer && <ReliabilityBadge userId={userId} size="sm" />}
               </div>
 
               {subName && <p className="text-sm text-muted-foreground mb-1">{subName}</p>}
@@ -233,6 +236,11 @@ export default function PublicProfile() {
             </div>
           </div>
         </Card>
+
+        {/* Reliability Score — farmers only */}
+        {isFarmer && (
+          <ReliabilityScoreBreakdown userId={userId} />
+        )}
 
         {/* Bio */}
         {bio && (

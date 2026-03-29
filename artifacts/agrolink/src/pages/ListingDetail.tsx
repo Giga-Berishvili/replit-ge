@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { StarRatingForm } from "@/components/shared/StarRatingForm";
+import { ReliabilityBadge } from "@/components/shared/ReliabilityBadge";
 
 const SUPPLY_LABELS: Record<string, string> = {
   one_time: "ერთჯერადი",
@@ -575,7 +576,7 @@ export default function ListingDetail() {
 
                   {/* Rating */}
                   {listing.averageRating != null && (
-                    <div className="flex items-center gap-2 mb-4">
+                    <div className="flex items-center gap-2 mb-2">
                       <div className="flex gap-0.5">
                         {[1, 2, 3, 4, 5].map(s => (
                           <Star
@@ -592,6 +593,9 @@ export default function ListingDetail() {
                       <span className="text-sm text-muted-foreground">({listing.reviewCount} შეფასება)</span>
                     </div>
                   )}
+                  <div className="mb-4">
+                    <ReliabilityBadge userId={listing.farmerId} size="sm" />
+                  </div>
                 </div>
 
                 {/* Trust Block */}

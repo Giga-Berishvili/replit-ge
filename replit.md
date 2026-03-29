@@ -97,6 +97,7 @@ artifacts-monorepo/
 - `market` — Market price reference
 - `verification` — KYC records + `verification_mobile_sessions` (token-based mobile upload sessions, 30-min TTL)
 - `uploads` — File upload tracking
+- `supplier_reliability_metrics` — Cached supplier reliability scores (composite 0-100, with sub-scores per dimension)
 
 ## Important Notes
 

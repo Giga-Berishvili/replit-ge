@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, reviewsTable, usersTable, conversationsTable } from "@workspace/db";
 import { eq, desc, and } from "drizzle-orm";
+import { recalculateReliabilityScore } from "../lib/reliabilityScore";
 import {
   CreateReviewBody,
   GetUserReviewsParams,
@@ -92,6 +93,9 @@ router.post("/reviews", async (req: Request, res: Response) => {
     createdAt: review.createdAt.toISOString(),
     moderationStatus: review.moderationStatus,
   });
+
+  // Fire-and-forget reliability score recalculation for the reviewee
+  recalculateReliabilityScore(review.revieweeId).catch(() => {});
 });
 
 // ── GET /reviews/eligibility — check if current user can review in a conversation

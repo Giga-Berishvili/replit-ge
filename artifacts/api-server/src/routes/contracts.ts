@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, contractsTable, contractFeedbackTable, conversationsTable, messagesTable, notificationsTable } from "@workspace/db";
 import { eq, desc, or } from "drizzle-orm";
+import { recalculateReliabilityScore } from "../lib/reliabilityScore";
 import {
   ListContractsResponse, CreateContractBody,
   GetContractParams, GetContractResponse, ContractActionParams, ContractActionBody, ContractActionResponse,
@@ -335,6 +336,11 @@ router.post("/contracts/:contractId/action", async (req: Request, res: Response)
   sendToUser(contract.buyerId, actionRefresh);
 
   res.json(buildContractPayload(updated));
+
+  // Fire-and-forget reliability score recalculation on terminal states
+  if (newStatus === "both_approved" || newStatus === "cancelled") {
+    recalculateReliabilityScore(contract.sellerId).catch(() => {});
+  }
 });
 
 export default router;

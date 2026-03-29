@@ -17,6 +17,7 @@ import dashboardRouter from "./dashboard";
 import savedRouter from "./saved";
 import supportRouter from "./support";
 import adminRouter from "./admin";
+import reliabilityRouter from "./reliability";
 
 const router: IRouter = Router();
 
@@ -38,5 +39,6 @@ router.use(dashboardRouter);
 router.use(savedRouter);
 router.use(supportRouter);
 router.use(adminRouter);
+router.use(reliabilityRouter);
 
 export default router;
