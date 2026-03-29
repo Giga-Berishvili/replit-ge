@@ -14,7 +14,8 @@ Full-stack B2B agro-platform for Georgia, connecting farmers directly with resta
 6. Supplier Reliability Score badges (composite score from contracts + ratings)
 7. Market Price Intelligence (29 price references, regional matching, admin CRUD)
 8. Smart Search & Matching — `user_behavior_events` table, `/behavior-event` tracking, `/search-suggestions` autocomplete, `/recommendations` personalized scoring, Dashboard mode labels (Sparkles=personalized / Flame=popular), Listings search suggestions dropdown, ListingDetail similar listings panel
-9. Demand Forecasting for restaurant users — `/api/forecast` (moving-average gap analysis on `both_approved` contracts + saved listing signals + 20 seasonal patterns); `DemandForecastCard` on restaurant dashboard with urgency-ranked predictions, confidence tiers, in-season labels, and expand/collapse
+9. Demand Forecasting for restaurant users
+10. Profile Trust Score — unified 0-100 metric; `/api/trust-score/:userId` (public endpoint); 5 weighted components: verification 25%, reliability 30%, rating 20%, completeness 15%, activity 10%; 4 labels (Highly Trusted/Trusted/Moderate/Low Trust); anti-abuse data-level gates (full/partial/minimal); `TrustScoreBadge` (compact, on listing cards + profile header), `TrustScoreBreakdown` (full ring + bar panel on PublicProfile)
 
 ## Stack
 

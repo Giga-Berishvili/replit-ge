@@ -21,6 +21,7 @@ import reliabilityRouter from "./reliability";
 import recommendationsRouter from "./recommendations";
 import forecastRouter from "./forecast";
 import supplyPlanningRouter from "./supply-planning";
+import trustScoreRouter from "./trust-score";
 
 const router: IRouter = Router();
 
@@ -46,5 +47,6 @@ router.use(reliabilityRouter);
 router.use(recommendationsRouter);
 router.use(forecastRouter);
 router.use(supplyPlanningRouter);
+router.use(trustScoreRouter);
 
 export default router;

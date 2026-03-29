@@ -7,6 +7,7 @@ import { useSaveListing, useUnsaveListing } from "@workspace/api-client-react";
 import { useAuth } from "@workspace/replit-auth-web";
 import { cn } from "@/components/ui/design-system";
 import { useBehaviorTracker } from "@/hooks/use-behavior-tracker";
+import { TrustScoreBadge } from "./TrustScoreBadge";
 
 export function ListingCard({
   listing,
@@ -69,6 +70,9 @@ export function ListingCard({
                 <ShieldCheck className="w-3 h-3" /> ვერიფ.
               </span>
             )}
+            <span className="bg-white/95 rounded-full shadow-sm">
+              <TrustScoreBadge userId={listing.farmerId} size="xs" />
+            </span>
           </div>
           {/* Save button */}
           {user && (

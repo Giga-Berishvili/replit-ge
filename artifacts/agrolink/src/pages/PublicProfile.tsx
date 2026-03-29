@@ -29,6 +29,8 @@ import { formatDistanceToNow } from "date-fns";
 import { ListingCard } from "@/components/shared/ListingCard";
 import { ReliabilityBadge } from "@/components/shared/ReliabilityBadge";
 import { ReliabilityScoreBreakdown } from "@/components/shared/ReliabilityScoreBreakdown";
+import { TrustScoreBadge } from "@/components/shared/TrustScoreBadge";
+import { TrustScoreBreakdown } from "@/components/shared/TrustScoreBreakdown";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
 
 const AGRICULTURE_LABELS: Record<string, string> = {
@@ -181,6 +183,7 @@ export default function PublicProfile() {
                   </Badge>
                 )}
                 {isFarmer && <ReliabilityBadge userId={userId} size="sm" />}
+                <TrustScoreBadge userId={userId} size="sm" />
               </div>
 
               {subName && <p className="text-sm text-muted-foreground mb-1">{subName}</p>}
@@ -236,6 +239,9 @@ export default function PublicProfile() {
             </div>
           </div>
         </Card>
+
+        {/* Trust Score — all users */}
+        <TrustScoreBreakdown userId={userId} />
 
         {/* Reliability Score — farmers only */}
         {isFarmer && (
