@@ -50,7 +50,7 @@ function reasonLabel(r: string) {
 }
 
 export default function AdminReports() {
-  const { isLoading } = useAuthGuard(true);
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   const qc = useQueryClient();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
@@ -58,16 +58,15 @@ export default function AdminReports() {
   const { data, isLoading: reportsLoading, refetch } = useQuery<{ reports: Report[] }>({
     queryKey: ["admin-reports"],
     queryFn: async () => {
-      const r = await fetch("/api/admin/reports", { credentials: "include" });
+      const r = await fetch(`${base}/api/admin/reports`, { credentials: "include" });
       if (!r.ok) throw new Error("Unauthorized");
       return r.json();
     },
-    enabled: !isLoading,
   });
 
   const resolveMut = useMutation({
     mutationFn: async ({ id, status, adminNote }: { id: string; status: string; adminNote?: string }) => {
-      const r = await fetch(`/api/admin/reports/${id}`, {
+      const r = await fetch(`${base}/api/admin/reports/${id}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },

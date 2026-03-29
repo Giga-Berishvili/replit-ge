@@ -47,7 +47,7 @@ function statusLabel(s: string) {
 }
 
 export default function AdminUsers() {
-  const { isLoading } = useAuthGuard(true);
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   const qc = useQueryClient();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
@@ -55,16 +55,15 @@ export default function AdminUsers() {
   const { data, isLoading: usersLoading, refetch } = useQuery<{ users: AdminUser[] }>({
     queryKey: ["admin-users"],
     queryFn: async () => {
-      const r = await fetch("/api/admin/users", { credentials: "include" });
+      const r = await fetch(`${base}/api/admin/users`, { credentials: "include" });
       if (!r.ok) throw new Error("Unauthorized");
       return r.json();
     },
-    enabled: !isLoading,
   });
 
   const moderateMut = useMutation({
     mutationFn: async ({ id, moderationStatus, moderationNote }: { id: string; moderationStatus: string; moderationNote?: string }) => {
-      const r = await fetch(`/api/admin/users/${id}/moderation`, {
+      const r = await fetch(`${base}/api/admin/users/${id}/moderation`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },

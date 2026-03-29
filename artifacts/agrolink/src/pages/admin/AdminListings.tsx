@@ -38,7 +38,7 @@ function modLabel(s: string) {
 }
 
 export default function AdminListings() {
-  const { isLoading } = useAuthGuard(true);
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   const qc = useQueryClient();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
@@ -46,16 +46,15 @@ export default function AdminListings() {
   const { data, isLoading: listingsLoading, refetch } = useQuery<{ listings: Listing[] }>({
     queryKey: ["admin-listings"],
     queryFn: async () => {
-      const r = await fetch("/api/admin/listings", { credentials: "include" });
+      const r = await fetch(`${base}/api/admin/listings`, { credentials: "include" });
       if (!r.ok) throw new Error("Unauthorized");
       return r.json();
     },
-    enabled: !isLoading,
   });
 
   const approveMut = useMutation({
     mutationFn: async (listingId: string) => {
-      const r = await fetch(`/api/listings/${listingId}/approve`, {
+      const r = await fetch(`${base}/api/listings/${listingId}/approve`, {
         method: "POST",
         credentials: "include",
       });
@@ -67,7 +66,7 @@ export default function AdminListings() {
 
   const moderateMut = useMutation({
     mutationFn: async ({ id, moderationStatus, moderationNote }: { id: string; moderationStatus: string; moderationNote?: string }) => {
-      const r = await fetch(`/api/admin/listings/${id}/moderation`, {
+      const r = await fetch(`${base}/api/admin/listings/${id}/moderation`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
