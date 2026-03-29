@@ -1,10 +1,10 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/design-system";
 import {
   X, FileText, Send, ChevronRight, AlertTriangle,
-  Loader2, Download, Printer, RotateCcw, CheckCircle2,
-  Scale, Clock, Calendar, ShieldAlert, ShieldCheck, Package,
-  Truck, CreditCard, ChevronLeft,
+  Loader2, Printer, RotateCcw, CheckCircle2,
+  Scale, Calendar, ShieldAlert, ShieldCheck, Package,
+  Truck, CreditCard, ChevronLeft, BookOpen, Eye,
 } from "lucide-react";
 import {
   useCreateContract, useReviseContract,
@@ -34,29 +34,91 @@ interface AiResult {
 type Step = "product" | "payment_delivery" | "legal" | "generating" | "warnings" | "preview" | "sent";
 
 function buildApiUrl(path: string): string {
-  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-  return `${base}${path}`;
+  return `${import.meta.env.BASE_URL.replace(/\/$/, "")}${path}`;
 }
 
-// ── Chip helpers ────────────────────────────────────────────────────────────
+// ── UI primitives ────────────────────────────────────────────────────────────
 
-function Chips({ options, value, onChange, className }: {
+function SectionHeader({ icon: Icon, title, color = "text-primary" }: {
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  color?: string;
+}) {
+  return (
+    <div className="flex items-center gap-2 mb-4">
+      <Icon className={`w-4 h-4 ${color}`} />
+      <h3 className="font-bold text-base">{title}</h3>
+    </div>
+  );
+}
+
+function FieldLabel({ children, required }: { children: React.ReactNode; required?: boolean }) {
+  return (
+    <label className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">
+      {children}{required && <span className="text-red-500 ml-0.5 normal-case">*</span>}
+    </label>
+  );
+}
+
+function TextInput({ value, onChange, placeholder, type = "text", prefix }: {
+  value: string; onChange: (v: string) => void; placeholder?: string;
+  type?: string; prefix?: string;
+}) {
+  return (
+    <div className="relative">
+      {prefix && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-medium">{prefix}</span>}
+      <input
+        type={type}
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder}
+        min={type === "number" ? "0" : undefined}
+        step={type === "number" ? "0.01" : undefined}
+        className={`w-full border border-border rounded-xl py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all ${prefix ? "pl-8 pr-4" : "px-4"}`}
+      />
+    </div>
+  );
+}
+
+function SegmentedControl({ options, value, onChange }: {
   options: { value: string; label: string }[];
   value: string;
   onChange: (v: string) => void;
-  className?: string;
 }) {
   return (
-    <div className={`flex flex-wrap gap-2 ${className ?? ""}`}>
+    <div className="flex rounded-xl border border-border overflow-hidden bg-muted/30">
+      {options.map((opt, i) => (
+        <button
+          key={opt.value}
+          type="button"
+          onClick={() => onChange(opt.value)}
+          className={`flex-1 py-2 text-xs font-medium transition-all ${
+            i > 0 ? "border-l border-border" : ""
+          } ${value === opt.value ? "bg-primary text-primary-foreground" : "hover:bg-muted/70"}`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ChipGroup({ options, value, onChange }: {
+  options: { value: string; label: string }[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
       {options.map(opt => (
         <button
           key={opt.value}
           type="button"
           onClick={() => onChange(opt.value)}
-          className={`px-3 py-1.5 rounded-xl border text-sm font-medium transition-all ${
+          className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-all ${
             value === opt.value
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-border hover:border-primary/40 hover:bg-muted/50"
+              ? "border-primary bg-primary/10 text-primary"
+              : "border-border hover:border-primary/40 text-muted-foreground hover:text-foreground"
           }`}
         >
           {opt.label}
@@ -66,37 +128,26 @@ function Chips({ options, value, onChange, className }: {
   );
 }
 
-// ── Constants ───────────────────────────────────────────────────────────────
+// ── Constants ────────────────────────────────────────────────────────────────
 
-const COMMON_PRODUCTS = [
-  "პომიდორი", "კიტრი", "კარტოფილი", "ბადრიჯანი", "წიწაკა",
-  "ყაბაყი", "სიმინდი", "კომბოსტო", "სტაფილო", "ჭარხალი",
-  "ოხრახუში", "ისპანახი", "ლობიო", "ხახვი", "ნიახური",
-  "ყურძენი", "ვაშლი", "მსხალი", "ატამი", "ალუბალი",
-  "კაკალი", "თაფლი", "ყველი", "კარაქი", "რძე",
-  "ქათამი", "ღორის ხორცი", "საქონლის ხორცი", "კვერცხი",
+const QUICK_PRODUCTS = [
+  "პომიდორი", "კიტრი", "კარტოფილი", "ყაბაყი",
+  "ხახვი", "ყურძენი", "ვაშლი", "ყველი",
+  "კვერცხი", "თაფლი", "ქათამი", "ლობიო",
 ];
 
 const UNIT_OPTIONS = [
   { value: "კგ", label: "კგ" },
-  { value: "ტ", label: "ტ (ტონა)" },
-  { value: "ც", label: "ც (ცალი)" },
-  { value: "ლ", label: "ლ (ლიტრი)" },
+  { value: "ტ", label: "ტ" },
+  { value: "ც", label: "ც" },
+  { value: "ლ", label: "ლ" },
   { value: "ყუთი", label: "ყუთი" },
-  { value: "ტომარა", label: "ტომარა" },
-  { value: "კონტ.", label: "კონტ." },
-];
-
-const QUALITY_OPTIONS = [
-  { value: "სტანდარტული", label: "სტანდარტული" },
-  { value: "პრემიუმ", label: "🌟 პრემიუმ" },
-  { value: "ეკო/ორგანული", label: "🌿 ეკო/ორგ." },
-  { value: "GLOBALG.A.P.", label: "GLOBALG.A.P." },
+  { value: "ტომარა", label: "ტომ." },
 ];
 
 const PAYMENT_METHOD_OPTIONS = [
-  { value: "საბანკო გადარიცხვა", label: "🏦 საბანკო გადარ." },
-  { value: "ნაღდი ანგარიშსწ.", label: "💵 ნაღდი" },
+  { value: "საბანკო გადარიცხვა", label: "საბ. გადარ." },
+  { value: "ნაღდი ანგარიშსწ.", label: "ნაღდი" },
 ];
 
 const PAYMENT_TIMING_OPTIONS = [
@@ -108,162 +159,49 @@ const PAYMENT_TIMING_OPTIONS = [
 ];
 
 const DELIVERY_SCHEDULE_OPTIONS = [
-  { value: "კვირაში ერთხელ", label: "კვირ. 1-ჯ." },
-  { value: "კვირაში 2-ჯერ", label: "კვირ. 2-ჯ." },
-  { value: "ყოველ 2 კვირაში", label: "2 კვირ." },
-  { value: "ყოველ თვეში ერთხელ", label: "თვეში 1-ჯ." },
   { value: "ყოველდღიურად", label: "ყოვ. დღე" },
+  { value: "კვირაში ერთხელ", label: "კვ. 1×" },
+  { value: "კვირაში 2-ჯერ", label: "კვ. 2×" },
+  { value: "ყოველ 2 კვირაში", label: "2 კვ." },
+  { value: "ყოველ თვეში", label: "თვ. 1×" },
   { value: "ერთჯერადი", label: "ერთჯ." },
 ];
 
 const DURATION_OPTIONS = [
-  { value: "1_month", label: "1 თვე" },
-  { value: "3_months", label: "3 თვე" },
-  { value: "6_months", label: "6 თვე" },
-  { value: "1_year", label: "1 წელი" },
-  { value: "2_years", label: "2 წელი" },
-  { value: "custom", label: "სხვა..." },
+  { value: "1 თვე", label: "1 თვე" },
+  { value: "3 თვე", label: "3 თვე" },
+  { value: "6 თვე", label: "6 თვე" },
+  { value: "1 წელი", label: "1 წ." },
+  { value: "2 წელი", label: "2 წ." },
 ];
 
 const NOTICE_OPTIONS = [
-  { value: "7", label: "7 დღე" },
-  { value: "14", label: "14 დღე" },
-  { value: "30", label: "30 დღე" },
-  { value: "60", label: "60 დღე" },
-  { value: "90", label: "90 დღე" },
+  { value: "7 კალ. დღე", label: "7 დღე" },
+  { value: "14 კალ. დღე", label: "14 დღე" },
+  { value: "30 კალ. დღე", label: "30 დღე" },
+  { value: "60 კალ. დღე", label: "60 დღე" },
 ];
 
-interface LiabilityTemplate {
-  id: string;
-  label: string;
-  tag: string;
-  description: string;
-  legalBasis: string;
-  text: string;
-  severity: "light" | "moderate" | "strict";
-}
+interface LiabilityTemplate { id: string; label: string; tag: string; description: string; legalBasis: string; text: string; severity: "light" | "moderate" | "strict"; }
 
-const SELLER_LIABILITY_TEMPLATES: LiabilityTemplate[] = [
-  {
-    id: "seller_warning",
-    label: "გაფრთხილების სისტემა",
-    tag: "რბილი",
-    severity: "light",
-    description: "გაფრთხილება → 5% → შეწყვეტა",
-    legalBasis: "სამოქ. კოდ. 353, 405",
-    text: "გამყიდველის მიერ ვალდებულების დარღვევის შემთხვევაში: (1) პირველი დარღვევა — 5 სამ. დღის ვადაში წერილობითი გაფრთხილება; (2) მეორე — პარტიის ღირებულების 5% პირგასამტეხლო; (3) მესამე — ხელშეკრულების ცალმხრივი შეწყვეტა (სამოქ. კოდ. 405).",
-  },
-  {
-    id: "seller_standard",
-    label: "სტანდარტული ჯარიმა",
-    tag: "სტანდარტი",
-    severity: "moderate",
-    description: "0.1%/დღე · მაქს. 10% · 10 დღე = შეწყვეტა",
-    legalBasis: "სამოქ. კოდ. 353, 405",
-    text: "მიწოდების ვადის გადაჭარბებისას: ყოველ ვადაგადაცილებულ კალ. დღეზე — პარტიის ღირებულების 0.1% პირგასამტეხლო. მაქს. ჯამური ჯარიმა — კონტრაქტის სრული ღირებულების 10%. ზედიზედ 10 სამ. დღის შემდეგ — მყიდველის ცალმხრივი შეწყვეტის უფლება (სამოქ. კოდ. 405, 353).",
-  },
-  {
-    id: "seller_strict",
-    label: "გამკაცრებული",
-    tag: "მძიმე",
-    severity: "strict",
-    description: "0.2%/დღე + ალტ. მომწოდ. ხარჯი + 15% ჯარიმა",
-    legalBasis: "სამოქ. კოდ. 346, 353",
-    text: "ვალდებულების დარღვევისას: (ა) 0.2% ყოველ ვადაგადაცილ. დღეზე; (ბ) 5-დღ. დაგვიანებისას — მყიდველი ყიდულობს ანალოგიურ საქონელს მე-3 პირისგან, ხარჯი გამყიდველს ეკისრება (სამოქ. კოდ. 346); (გ) 15% ერთჯ. ჯარიმა.",
-  },
-  {
-    id: "seller_fixed",
-    label: "ფიქსირებული ჯარიმა",
-    tag: "ფიქს.",
-    severity: "moderate",
-    description: "10% ყოველ ჩაშლილ პარტიაზე · 3-ჯ. = შეწყვეტა",
-    legalBasis: "სამოქ. კოდ. 353",
-    text: "ყოველ ჩაშლილ/50%-ზე შემცირებულ მიწოდებაზე — ამ პარტიის ღირებულების 10% ფიქს. ჯარიმა. სამი ასეთი შემთხვევა — ხელშეკრულების შეწყვეტა დამატ. კომპ-ის გარეშე (სამოქ. კოდ. 353).",
-  },
+const SELLER_TEMPLATES: LiabilityTemplate[] = [
+  { id: "seller_warning", label: "გაფრთხილება → 5%", tag: "რბ.", severity: "light", description: "1. გაფრთხ. → 2. 5% → 3. შეწყვ.", legalBasis: "353, 405", text: "1-ლი დარ: გაფრთხ. | 2-ე: 5% ჯარ. | 3-ე: შეწყვ. (სამოქ. 405)" },
+  { id: "seller_standard", label: "0.1%/დღე · 10% მაქს.", tag: "სტდ.", severity: "moderate", description: "0.1% ყ. დღეზე · 10 დ. = შეწყვ.", legalBasis: "353, 405", text: "ყ. ვადაგ. დღე: 0.1%. მაქს. 10%. 10 დ. ზ. = ცალ. შეწყვ. (353, 405)" },
+  { id: "seller_strict", label: "0.2%/დღე + 15% + ხარჯი", tag: "მძ.", severity: "strict", description: "0.2% + ალტ. მომწ. ხარჯი", legalBasis: "346, 353", text: "0.2%/დ. + 5-დ-ზე: ალტ. მომწ. + 15% ჯარ. (346, 353)" },
+  { id: "seller_fixed", label: "10% ყ. ჩაშლილ პარ.", tag: "ფქს.", severity: "moderate", description: "3 ჩაშლა = შეწყვ.", legalBasis: "353", text: "ყ. ჩაშლ. პარ: 10% ფიქს. | 3 ჩაშლა = შეწყვ. (353)" },
 ];
 
-const BUYER_LIABILITY_TEMPLATES: LiabilityTemplate[] = [
-  {
-    id: "buyer_warning",
-    label: "გაფრთხილების სისტემა",
-    tag: "რბილი",
-    severity: "light",
-    description: "გაფრთხილება → 5% → შეწყვეტა",
-    legalBasis: "სამოქ. კოდ. 353",
-    text: "გადახდის ვადის გადაჭარბებისას: (1) პირველი შემთხვ. — 5 სამ. დღეში წერ. მოთხოვნა; (2) მეორე — ვადაგ. თანხის 5% ჯარიმა; (3) მესამე — მიწოდ. შეჩერება + ხელშეკ. შეწყვეტა. ყოველ ვადაგ. დღეზე — 0.05% (სამოქ. კოდ. 353).",
-  },
-  {
-    id: "buyer_standard",
-    label: "სტანდარტული ჯარიმა",
-    tag: "სტანდარტი",
-    severity: "moderate",
-    description: "0.1%/დღე · 15 დღე = მიწოდ. შეჩ. · 30 დღე = შეწყვ.",
-    legalBasis: "სამოქ. კოდ. 353, 405",
-    text: "გადახდის ვადის გადაჭარბებისას: ყოველ ვადაგ. კალ. დღეზე — 0.1% პირგასამტეხლო. 15 კალ. დღის შემდეგ — გამყიდ. ჩერებს მიწოდ. სრულ გადახდამდე. 30 დღის შემდეგ — ხელშეკ. ცალ. შეწყვეტა (სამოქ. კოდ. 405, 353).",
-  },
-  {
-    id: "buyer_strict",
-    label: "გამკაცრებული",
-    tag: "მძიმე",
-    severity: "strict",
-    description: "0.2%/დღე + სასამ. + 20% ჯარიმა",
-    legalBasis: "სამოქ. კოდ. 346, 353",
-    text: "გადახდ. ვადის გადაჭ-სას: (ა) 0.2% + ეროვ. ბანკის რეფ. განაკ.; (ბ) 10 დღეზე — მიწ. შეჩ. + სრული გადახდის 5-დღ. ვადა; (გ) ვადის გასვლის შემდეგ — შეწყვ. + ვადაგ. თანხის 20% ჯარიმა; (დ) სასამ. ხარჯები მყიდველს ეკისრება (სამოქ. კოდ. 346, 353).",
-  },
-  {
-    id: "buyer_advance",
-    label: "წინასწარი გადახდა",
-    tag: "ავანსი",
-    severity: "moderate",
-    description: "30% ავანსი მიწოდებამდე 3 დღით ადრე",
-    legalBasis: "სამოქ. კოდ. 477",
-    text: "მყიდველი ვალდ. ყოველ მიწ-მდე 3 სამ. დღით ადრე გადაიხადოს 30% ავანსი. ავანსის გარეშე — გამყ. გადააადგ. მიწ. ავანსის დაგ-სათვის: 0.1%/დღე. 7-დღ. დაგ. — ხელშ. შეწყვ. საფუძ. (სამოქ. კოდ. 477).",
-  },
+const BUYER_TEMPLATES: LiabilityTemplate[] = [
+  { id: "buyer_warning", label: "გაფრთხ. → 5% → შეჩ.", tag: "რბ.", severity: "light", description: "3-ეტაპიანი სანქ. სისტ.", legalBasis: "353", text: "1-ლი: 5-დ. ვ. | 2-ე: 5% | 3-ე: შეჩ.+შეწყვ. (353)" },
+  { id: "buyer_standard", label: "0.1%/დღე · 15→შეჩ. · 30→შეწყ.", tag: "სტდ.", severity: "moderate", description: "15 დ. = შეჩ. · 30 = შეწყ.", legalBasis: "353, 405", text: "0.1%/დ. | 15-დ: შეჩ. | 30-დ: შეწყვ. (353, 405)" },
+  { id: "buyer_strict", label: "0.2%/დღე + 20% + სასამ.", tag: "მძ.", severity: "strict", description: "10-დ: შეჩ.+5დ.ვ. → შეწყვ.+20%", legalBasis: "346, 353", text: "0.2%+რეფ.გ. | 10-დ: 5-დ.ვ. → შეწყვ.+20% (346, 353)" },
+  { id: "buyer_advance", label: "30% ავანსი 3 დ-ით ადრე", tag: "ავ.", severity: "moderate", description: "ავ. გარ. = გადავადება", legalBasis: "477", text: "3-დ. ადრ: 30% ავ. | ვადაგ: 0.1%/დ. | 7-დ: შეწყვ. (477)" },
 ];
 
-const SEVERITY_COLORS = {
-  light: "border-green-300 bg-green-50 dark:bg-green-950/30 dark:border-green-800",
-  moderate: "border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800",
-  strict: "border-red-300 bg-red-50 dark:bg-red-950/30 dark:border-red-800",
-};
-const SEVERITY_TAG = {
-  light: "bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300",
-  moderate: "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300",
-  strict: "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300",
-};
+const SEV_BORDER = { light: "border-emerald-300 bg-emerald-50", moderate: "border-amber-300 bg-amber-50", strict: "border-red-300 bg-red-50" };
+const SEV_TAG = { light: "bg-emerald-100 text-emerald-800", moderate: "bg-amber-100 text-amber-800", strict: "bg-red-100 text-red-800" };
 
-// ── Input helpers ───────────────────────────────────────────────────────────
-
-function FieldLabel({ children, required }: { children: React.ReactNode; required?: boolean }) {
-  return (
-    <label className="block text-sm font-semibold mb-1.5 text-foreground">
-      {children}{required && <span className="text-red-500 ml-0.5">*</span>}
-    </label>
-  );
-}
-
-function FieldHint({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs text-muted-foreground mt-1">{children}</p>;
-}
-
-function Input({ value, onChange, placeholder, type = "text", min, step }: {
-  value: string; onChange: (v: string) => void; placeholder?: string;
-  type?: string; min?: string; step?: string;
-}) {
-  return (
-    <input
-      type={type}
-      value={value}
-      onChange={e => onChange(e.target.value)}
-      placeholder={placeholder}
-      min={min}
-      step={step}
-      className="w-full border border-border rounded-xl px-4 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all"
-    />
-  );
-}
-
-// ── Main component ──────────────────────────────────────────────────────────
+// ── Main component ───────────────────────────────────────────────────────────
 
 export default function ContractAssistantModal({
   conversationId, listingId, farmerName, listingName, existingContractId, onClose, onContractCreated,
@@ -275,77 +213,54 @@ export default function ContractAssistantModal({
   const [aiResult, setAiResult] = useState<AiResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [warningsAcknowledged, setWarningsAcknowledged] = useState(false);
-  const previewRef = useRef<HTMLDivElement>(null);
+  const [previewMode, setPreviewMode] = useState<"full" | "simplified">("full");
+  const [simplifiedText, setSimplifiedText] = useState<string | null>(null);
+  const [simplifying, setSimplifying] = useState(false);
   const queryClient = useQueryClient();
   const createContract = useCreateContract();
   const reviseContract = useReviseContract();
 
-  // ── Step 1: Product ──
+  // Step 1
   const [productName, setProductName] = useState(listingName || "");
   const [quantity, setQuantity] = useState("");
   const [unit, setUnit] = useState("კგ");
-  const [quality, setQuality] = useState("სტანდარტული");
   const [pricePerUnit, setPricePerUnit] = useState("");
   const [specialConditions, setSpecialConditions] = useState("");
 
-  // ── Step 2: Payment & Delivery ──
+  // Step 2
   const [paymentMethod, setPaymentMethod] = useState("საბანკო გადარიცხვა");
   const [paymentTiming, setPaymentTiming] = useState("7 სამ. დღე");
   const [deliveryLocation, setDeliveryLocation] = useState("");
   const [deliverySchedule, setDeliverySchedule] = useState("კვირაში ერთხელ");
-  const [deliveryStartDate, setDeliveryStartDate] = useState("");
 
-  // ── Step 3: Legal ──
-  const [contractDuration, setContractDuration] = useState("3_months");
-  const [customDuration, setCustomDuration] = useState("");
-  const [noticePeriod, setNoticePeriod] = useState("30");
+  // Step 3
+  const [contractDuration, setContractDuration] = useState("3 თვე");
+  const [noticePeriod, setNoticePeriod] = useState("30 კალ. დღე");
   const [sellerLiabilityId, setSellerLiabilityId] = useState("seller_standard");
   const [buyerLiabilityId, setBuyerLiabilityId] = useState("buyer_standard");
 
-  const sellerTpl = SELLER_LIABILITY_TEMPLATES.find(t => t.id === sellerLiabilityId)!;
-  const buyerTpl = BUYER_LIABILITY_TEMPLATES.find(t => t.id === buyerLiabilityId)!;
-
-  const getDurationLabel = () => {
-    if (contractDuration === "custom") return customDuration || "—";
-    return DURATION_OPTIONS.find(d => d.value === contractDuration)?.label ?? "3 თვე";
-  };
+  const sellerTpl = SELLER_TEMPLATES.find(t => t.id === sellerLiabilityId)!;
+  const buyerTpl = BUYER_TEMPLATES.find(t => t.id === buyerLiabilityId)!;
 
   const totalPrice = (() => {
-    const q = parseFloat(quantity);
-    const p = parseFloat(pricePerUnit);
-    if (isNaN(q) || isNaN(p) || q <= 0 || p <= 0) return null;
-    return (q * p).toLocaleString("ka-GE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const q = parseFloat(quantity), p = parseFloat(pricePerUnit);
+    return (!isNaN(q) && !isNaN(p) && q > 0 && p > 0)
+      ? (q * p).toLocaleString("ka-GE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : null;
   })();
 
-  // Validation
-  const step1Valid = productName.trim().length > 0 && quantity.trim().length > 0 && pricePerUnit.trim().length > 0;
+  const step1Valid = productName.trim() && quantity.trim() && pricePerUnit.trim();
   const step2Valid = deliveryLocation.trim().length > 0;
 
-  const buildPrompt = () => {
-    const lines = [
-      `პროდუქტი: ${productName}`,
-      `რაოდენობა: ${quantity} ${unit}`,
-      `ხარისხი: ${quality}`,
-      `ფასი: ${pricePerUnit} ₾/${unit}`,
-      totalPrice ? `ჯამური ღირებულება: ${totalPrice} ₾` : "",
-      `გადახდის მეთოდი: ${paymentMethod}`,
-      `გადახდის ვადა: ${paymentTiming} მიწოდებიდან`,
-      `მიწოდების ადგილი: ${deliveryLocation}`,
-      `მიწოდების განრიგი: ${deliverySchedule}`,
-      deliveryStartDate ? `მიწოდების დაწყება: ${deliveryStartDate}` : "",
-      specialConditions ? `დამატებითი პირობები: ${specialConditions}` : "",
-      "",
-      `ხელშეკრულების ვადა: ${getDurationLabel()}`,
-      `ხელშეკრულებიდან გასვლის შეტყობინება: ${noticePeriod} კალენდარული დღე`,
-      "",
-      `გამყიდველის (ფერმერის) პასუხისმგებლობა:`,
-      sellerTpl.text,
-      "",
-      `მყიდველის (ბიზნეს-კომპანიის) პასუხისმგებლობა:`,
-      buyerTpl.text,
-    ];
-    return lines.filter(Boolean).join("\n");
-  };
+  const buildPrompt = () => [
+    `პროდ: ${productName} · ${quantity} ${unit} · ${pricePerUnit} ₾/${unit}${totalPrice ? ` · ჯ: ${totalPrice} ₾` : ""}`,
+    `გადახდა: ${paymentMethod}, ${paymentTiming} მიწ-დან`,
+    `მიწ: ${deliveryLocation} · ${deliverySchedule}`,
+    specialConditions ? `პირ: ${specialConditions}` : "",
+    `ვადა: ${contractDuration} · შეტ: ${noticePeriod}`,
+    `ფერმ. პასუხ: ${sellerTpl.text}`,
+    `მყიდ. პასუხ: ${buyerTpl.text}`,
+  ].filter(Boolean).join("\n");
 
   const handleGenerate = async () => {
     setError(null);
@@ -361,8 +276,8 @@ export default function ContractAssistantModal({
           sellerName: farmerName || "გამყიდველი",
           listingName: productName || listingName,
           city: "თბილისი",
-          contractDuration: getDurationLabel(),
-          noticePeriod: `${noticePeriod} კალენდარული დღე`,
+          contractDuration,
+          noticePeriod,
           sellerLiabilityTemplate: sellerTpl.text,
           buyerLiabilityTemplate: buyerTpl.text,
         }),
@@ -380,24 +295,36 @@ export default function ContractAssistantModal({
     }
   };
 
-  const handlePrint = () => {
+  const handleSimplify = async () => {
+    if (previewMode === "simplified") { setPreviewMode("full"); return; }
+    setPreviewMode("simplified");
+    if (simplifiedText) return;
+    setSimplifying(true);
+    try {
+      const res = await fetch(buildApiUrl("/api/contracts/ai-simplify"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ contractHtml: aiResult?.contractHtml, extractedParams: aiResult?.extractedParams }),
+      });
+      const data = await res.json();
+      setSimplifiedText(data.simplifiedText || "ვერ მოხერხდა.");
+    } catch { setSimplifiedText("სერვისი დროებით მიუწვდომელია."); }
+    finally { setSimplifying(false); }
+  };
+
+  const handlePrintPdf = () => {
     if (!aiResult) return;
     const win = window.open("", "_blank");
     if (!win) return;
-    win.document.write(`<!DOCTYPE html><html lang="ka"><head><meta charset="UTF-8">
-      <title>კონტრაქტი №${aiResult.contractNumber}</title>
-      <style>@media print{body{margin:0}}body{font-family:'Sylfaen','Georgia',serif}</style>
-    </head><body>${aiResult.contractHtml}</body></html>`);
+    win.document.write(`<!DOCTYPE html><html lang="ka"><head><meta charset="UTF-8"><title>კონტრაქტი №${aiResult.contractNumber}</title></head><body>${aiResult.contractHtml}<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>`);
     win.document.close();
-    win.focus();
-    setTimeout(() => win.print(), 500);
   };
 
   const handleSend = () => {
     if (!aiResult) return;
-    const fullRequest = [buildPrompt(), sendNote && `შენიშვნა: ${sendNote}`].filter(Boolean).join("\n");
-    const sharedFields = {
-      naturalLanguageRequest: fullRequest,
+    const payload = {
+      naturalLanguageRequest: [buildPrompt(), sendNote && `შენიშვნა: ${sendNote}`].filter(Boolean).join("\n"),
       productName: productName || aiResult.extractedParams.productName || undefined,
       quantity: quantity || aiResult.extractedParams.quantity || undefined,
       unit: unit || aiResult.extractedParams.unit || undefined,
@@ -407,299 +334,198 @@ export default function ContractAssistantModal({
       paymentTerms: `${paymentMethod}, ${paymentTiming}`,
       draftGeorgian: aiResult.contractHtml || undefined,
     };
-    const onSuccess = (contractId: string) => {
+    const onSuccess = (id: string) => {
       queryClient.invalidateQueries({ queryKey: getListContractsQueryKey() });
       queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
-      onContractCreated?.(contractId);
+      onContractCreated?.(id);
       setStep("sent");
     };
     if (isRevision && existingContractId) {
-      reviseContract.mutate({ contractId: existingContractId, data: sharedFields }, { onSuccess: () => onSuccess(existingContractId) });
+      reviseContract.mutate({ contractId: existingContractId, data: payload }, { onSuccess: () => onSuccess(existingContractId) });
     } else {
-      createContract.mutate({ data: { conversationId, listingId: listingId || undefined, ...sharedFields } }, { onSuccess: (data) => onSuccess(data.id) });
+      createContract.mutate({ data: { conversationId, listingId: listingId || undefined, ...payload } }, { onSuccess: (d) => onSuccess(d.id) });
     }
   };
 
   const isPending = isRevision ? reviseContract.isPending : createContract.isPending;
 
-  const PROGRESS_STEPS: Step[] = ["product", "payment_delivery", "legal", "generating", "preview"];
-  const PROGRESS_LABELS = ["პროდუქტი", "გადახდა · მიწ.", "პირობები", "გენ.", "გადახ."];
-  const progressIdx = PROGRESS_STEPS.indexOf(step === "warnings" ? "preview" : step);
+  const STEPS: Step[] = ["product", "payment_delivery", "legal", "generating", "preview"];
+  const STEP_LABELS = ["პროდ.", "გადახ.", "პირობ.", "გენ.", "გადახ."];
+  const progressIdx = STEPS.indexOf(step === "warnings" ? "preview" : step);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="bg-background rounded-t-3xl sm:rounded-3xl w-full sm:max-w-2xl max-h-[95vh] flex flex-col shadow-2xl">
 
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-border/60 shrink-0">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-border/60 shrink-0">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-primary/10 rounded-xl text-primary">
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-bold text-lg leading-tight">
+              <h2 className="font-bold text-base leading-tight">
                 {isRevision ? "კონტრაქტის კორექტირება" : "ხელშეკრულების შექმნა"}
               </h2>
-              <p className="text-xs text-muted-foreground">
-                {farmerName}{listingName ? ` · ${listingName}` : ""}
-              </p>
+              {(farmerName || listingName) && (
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {farmerName}{listingName ? ` · ${listingName}` : ""}
+                </p>
+              )}
             </div>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-muted rounded-full transition-colors">
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Progress */}
         {step !== "sent" && (
-          <div className="px-5 pt-3 pb-0 shrink-0">
-            <div className="flex gap-1.5">
-              {PROGRESS_STEPS.map((_, i) => (
-                <div key={i} className={`h-1 flex-1 rounded-full transition-colors ${
-                  progressIdx >= i ? "bg-primary" : "bg-muted"
-                }`} />
+          <div className="px-5 pt-3 pb-1 shrink-0">
+            <div className="flex gap-1">
+              {STEPS.map((_, i) => (
+                <div key={i} className={`h-1 flex-1 rounded-full transition-colors ${progressIdx >= i ? "bg-primary" : "bg-muted"}`} />
               ))}
             </div>
-            <div className="flex justify-between text-[10px] text-muted-foreground mt-1 px-0.5">
-              {PROGRESS_LABELS.map((l, i) => (
+            <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
+              {STEP_LABELS.map((l, i) => (
                 <span key={i} className={progressIdx === i ? "text-primary font-semibold" : ""}>{l}</span>
               ))}
             </div>
           </div>
         )}
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-4">
 
-          {/* ══ Step 1: Product ══════════════════════════════════ */}
+          {/* ── Step 1: Product ─────────────────────────────────── */}
           {step === "product" && (
-            <div className="space-y-5">
-              <div className="flex items-center gap-2 mb-1">
-                <Package className="w-4 h-4 text-primary" />
-                <h3 className="font-bold text-base">პროდუქტი და ფასი</h3>
-              </div>
+            <div className="space-y-4">
+              <SectionHeader icon={Package} title="პროდუქტი და ფასი" />
 
-              {/* Product name */}
               <div>
-                <FieldLabel required>პროდუქტის სახელი</FieldLabel>
-                <Input
-                  value={productName}
-                  onChange={setProductName}
-                  placeholder="მაგ: პომიდორი, კიტრი, ყურძენი..."
-                />
+                <FieldLabel required>პროდუქტი</FieldLabel>
+                <TextInput value={productName} onChange={setProductName} placeholder="მაგ: პომიდორი, კიტრი, ყველი..." />
                 <div className="flex flex-wrap gap-1.5 mt-2">
-                  {COMMON_PRODUCTS.slice(0, 12).map(p => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setProductName(p)}
+                  {QUICK_PRODUCTS.map(p => (
+                    <button key={p} type="button" onClick={() => setProductName(p)}
                       className={`px-2.5 py-1 rounded-lg text-xs border transition-all ${
-                        productName === p
-                          ? "border-primary bg-primary/10 text-primary font-semibold"
-                          : "border-border hover:border-primary/40 text-muted-foreground"
-                      }`}
-                    >
+                        productName === p ? "border-primary bg-primary/10 text-primary font-medium" : "border-border text-muted-foreground hover:border-primary/40"
+                      }`}>
                       {p}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Quantity + Unit */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <FieldLabel required>რაოდენობა</FieldLabel>
-                  <Input
-                    type="number"
-                    value={quantity}
-                    onChange={setQuantity}
-                    placeholder="500"
-                    min="0"
-                    step="0.01"
-                  />
+                  <TextInput type="number" value={quantity} onChange={setQuantity} placeholder="500" />
                 </div>
                 <div>
-                  <FieldLabel required>ერთეული</FieldLabel>
-                  <Chips options={UNIT_OPTIONS} value={unit} onChange={setUnit} />
+                  <FieldLabel>ერთეული</FieldLabel>
+                  <ChipGroup options={UNIT_OPTIONS} value={unit} onChange={setUnit} />
                 </div>
               </div>
 
-              {/* Quality */}
               <div>
-                <FieldLabel>ხარისხი / სტანდარტი</FieldLabel>
-                <Chips options={QUALITY_OPTIONS} value={quality} onChange={setQuality} />
-              </div>
-
-              {/* Price */}
-              <div>
-                <FieldLabel required>ფასი ერთეულზე (₾)</FieldLabel>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₾</span>
-                  <input
-                    type="number"
-                    value={pricePerUnit}
-                    onChange={e => setPricePerUnit(e.target.value)}
-                    placeholder="2.50"
-                    min="0"
-                    step="0.01"
-                    className="w-full border border-border rounded-xl pl-8 pr-4 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
-                  />
-                </div>
+                <FieldLabel required>ფასი ერთ. (₾)</FieldLabel>
+                <TextInput type="number" value={pricePerUnit} onChange={setPricePerUnit} placeholder="2.50" prefix="₾" />
                 {totalPrice && (
-                  <div className="mt-2 px-3 py-2 bg-primary/5 border border-primary/20 rounded-lg text-sm">
-                    <span className="text-muted-foreground">სავარ. ჯამი: </span>
+                  <div className="mt-2 px-3 py-2 bg-primary/5 border border-primary/15 rounded-lg text-sm flex items-center gap-2">
+                    <span className="text-muted-foreground text-xs">ჯამი:</span>
                     <strong className="text-primary">{totalPrice} ₾</strong>
-                    <span className="text-muted-foreground"> ({quantity} {unit} × {pricePerUnit} ₾)</span>
+                    <span className="text-muted-foreground text-xs">({quantity} {unit} × {pricePerUnit} ₾)</span>
                   </div>
                 )}
-                <FieldHint>ხელშეკრულების ჯამური ღირებულება ავტომ. გამოითვლება</FieldHint>
               </div>
 
-              {/* Special conditions */}
               <div>
-                <FieldLabel>დამატებითი მოთხოვნები (სურვ.)</FieldLabel>
+                <FieldLabel>დამატებითი მოთხოვნები</FieldLabel>
                 <textarea
                   value={specialConditions}
                   onChange={e => setSpecialConditions(e.target.value)}
-                  placeholder="მაგ: სპეციფიკური შეფუთვა, ტემპ. რეჟიმი, სერთ-ტები..."
-                  className="w-full min-h-[72px] p-3 rounded-xl border border-border bg-muted/30 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  placeholder="მაგ: შეფუთვა, სერტ-ტები, ტემპ. პირობები..."
+                  className="w-full min-h-[64px] px-4 py-2.5 rounded-xl border border-border bg-background text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
                 />
               </div>
-
-              {!step1Valid && (productName || quantity || pricePerUnit) && (
-                <p className="text-xs text-amber-600 flex items-center gap-1">
-                  <AlertTriangle className="w-3.5 h-3.5" /> შეავსეთ სავ. ველები — პროდ., რაოდ., ფასი
-                </p>
-              )}
             </div>
           )}
 
-          {/* ══ Step 2: Payment & Delivery ══════════════════════ */}
+          {/* ── Step 2: Payment & Delivery ──────────────────────── */}
           {step === "payment_delivery" && (
             <div className="space-y-5">
-              <div className="flex items-center gap-2 mb-1">
-                <CreditCard className="w-4 h-4 text-primary" />
-                <h3 className="font-bold text-base">გადახდა</h3>
-              </div>
+              <SectionHeader icon={CreditCard} title="გადახდა" />
 
-              {/* Payment method */}
               <div>
-                <FieldLabel>გადახდის მეთოდი</FieldLabel>
-                <Chips options={PAYMENT_METHOD_OPTIONS} value={paymentMethod} onChange={setPaymentMethod} />
+                <FieldLabel>მეთოდი</FieldLabel>
+                <SegmentedControl options={PAYMENT_METHOD_OPTIONS} value={paymentMethod} onChange={setPaymentMethod} />
               </div>
 
-              {/* Payment timing */}
               <div>
                 <FieldLabel>გადახდის ვადა (მიწოდებიდან)</FieldLabel>
-                <Chips options={PAYMENT_TIMING_OPTIONS} value={paymentTiming} onChange={setPaymentTiming} />
-                <FieldHint>გადახდა მოხდება მიწოდებიდან ამ ვადის განმ-ში</FieldHint>
+                <ChipGroup options={PAYMENT_TIMING_OPTIONS} value={paymentTiming} onChange={setPaymentTiming} />
               </div>
 
-              <div className="border-t border-border/60 pt-4">
-                <div className="flex items-center gap-2 mb-4">
-                  <Truck className="w-4 h-4 text-primary" />
-                  <h3 className="font-bold text-base">მიწოდება</h3>
-                </div>
+              <div className="border-t border-border/50 pt-4">
+                <SectionHeader icon={Truck} title="მიწოდება" />
 
-                {/* Delivery location */}
-                <div className="mb-5">
-                  <FieldLabel required>მიწოდების მისამართი</FieldLabel>
-                  <Input
-                    value={deliveryLocation}
-                    onChange={setDeliveryLocation}
-                    placeholder="მაგ: თბილისი, ვარკეთილი, ბოტ-ლო ბაზარი"
-                  />
-                  <FieldHint>ქალაქი, უბანი ან ზუსტი მისამართი</FieldHint>
-                </div>
+                <div className="space-y-4">
+                  <div>
+                    <FieldLabel required>მიწოდების მისამართი</FieldLabel>
+                    <TextInput value={deliveryLocation} onChange={setDeliveryLocation} placeholder="მაგ: თბილისი, ვარკეთილი, ბოტ-ლო ბაზარი" />
+                  </div>
 
-                {/* Delivery schedule */}
-                <div className="mb-5">
-                  <FieldLabel>მიწოდების განრიგი</FieldLabel>
-                  <Chips options={DELIVERY_SCHEDULE_OPTIONS} value={deliverySchedule} onChange={setDeliverySchedule} />
-                </div>
-
-                {/* Delivery start date */}
-                <div>
-                  <FieldLabel>მიწოდების დაწყების თარიღი (სურვ.)</FieldLabel>
-                  <input
-                    type="date"
-                    value={deliveryStartDate}
-                    onChange={e => setDeliveryStartDate(e.target.value)}
-                    className="w-full border border-border rounded-xl px-4 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40"
-                  />
+                  <div>
+                    <FieldLabel>განრიგი</FieldLabel>
+                    <ChipGroup options={DELIVERY_SCHEDULE_OPTIONS} value={deliverySchedule} onChange={setDeliverySchedule} />
+                  </div>
                 </div>
               </div>
 
-              {!step2Valid && deliveryLocation === "" && (
-                <p className="text-xs text-amber-600 flex items-center gap-1">
+              {!step2Valid && (
+                <p className="text-xs text-amber-600 flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5" /> მიუთითეთ მიწოდების მისამართი
                 </p>
               )}
             </div>
           )}
 
-          {/* ══ Step 3: Legal ════════════════════════════════════ */}
+          {/* ── Step 3: Legal ───────────────────────────────────── */}
           {step === "legal" && (
-            <div className="space-y-6">
+            <div className="space-y-5">
 
-              {/* Duration */}
-              <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <Calendar className="w-4 h-4 text-primary" />
-                  <FieldLabel>ხელშეკრულების ვადა</FieldLabel>
+              {/* Duration + Notice in 2 cols */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <FieldLabel>ხელშ. ვადა</FieldLabel>
+                  <ChipGroup options={DURATION_OPTIONS} value={contractDuration} onChange={setContractDuration} />
                 </div>
-                <Chips options={DURATION_OPTIONS} value={contractDuration} onChange={setContractDuration} />
-                {contractDuration === "custom" && (
-                  <input
-                    type="text"
-                    placeholder="მაგ: 18 თვე, 2026 წ. 31 დეკ-მდე..."
-                    value={customDuration}
-                    onChange={e => setCustomDuration(e.target.value)}
-                    className="mt-3 w-full border border-border rounded-xl px-4 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  />
-                )}
-              </div>
-
-              {/* Notice period */}
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <Clock className="w-4 h-4 text-primary" />
-                  <FieldLabel>წინასწარი შეტყობინება ხელშ-დან გასვლამდე</FieldLabel>
+                <div>
+                  <FieldLabel>შეტყობინება</FieldLabel>
+                  <ChipGroup options={NOTICE_OPTIONS} value={noticePeriod} onChange={setNoticePeriod} />
                 </div>
-                <FieldHint className="mb-2">რამდენი დღით ადრე უნდა გაფრთხილდეს მეორე მხარე</FieldHint>
-                <Chips options={NOTICE_OPTIONS} value={noticePeriod} onChange={setNoticePeriod} />
               </div>
 
               {/* Seller liability */}
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <ShieldAlert className="w-4 h-4 text-amber-500" />
-                  <h3 className="font-semibold text-sm">ფერმერის პასუხ. მიწოდ. დარღვევისას</h3>
+                  <h3 className="font-semibold text-sm">ფერმ. პასუხ. (მიწ. დარღვ.)</h3>
                 </div>
-                <div className="space-y-2">
-                  {SELLER_LIABILITY_TEMPLATES.map(t => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setSellerLiabilityId(t.id)}
-                      className={`w-full p-3.5 rounded-xl border-2 text-left transition-all ${
-                        sellerLiabilityId === t.id ? SEVERITY_COLORS[t.severity] : "border-border hover:border-primary/30"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-sm">{t.label}</span>
-                          <span className={`text-[11px] px-1.5 py-0.5 rounded font-medium ${SEVERITY_TAG[t.severity]}`}>{t.tag}</span>
-                        </div>
-                        {sellerLiabilityId === t.id && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
+                <div className="grid grid-cols-2 gap-2">
+                  {SELLER_TEMPLATES.map(t => (
+                    <button key={t.id} type="button" onClick={() => setSellerLiabilityId(t.id)}
+                      className={`p-3 rounded-xl border-2 text-left transition-all ${
+                        sellerLiabilityId === t.id ? SEV_BORDER[t.severity] : "border-border hover:border-primary/30"
+                      }`}>
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${SEV_TAG[t.severity]}`}>{t.tag}</span>
+                        {sellerLiabilityId === t.id && <CheckCircle2 className="w-3.5 h-3.5 text-primary ml-auto shrink-0" />}
                       </div>
-                      <p className="text-xs text-muted-foreground">{t.description}</p>
-                      <p className="text-[11px] text-muted-foreground/60 italic mt-0.5">{t.legalBasis}</p>
-                      {sellerLiabilityId === t.id && (
-                        <div className="mt-2.5 pt-2.5 border-t border-border/50 text-xs text-foreground/80 leading-relaxed">
-                          {t.text}
-                        </div>
-                      )}
+                      <p className="font-semibold text-xs leading-tight mb-0.5">{t.label}</p>
+                      <p className="text-[10px] text-muted-foreground">{t.legalBasis}</p>
                     </button>
                   ))}
                 </div>
@@ -709,85 +535,70 @@ export default function ContractAssistantModal({
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <ShieldCheck className="w-4 h-4 text-blue-500" />
-                  <h3 className="font-semibold text-sm">ბიზნეს-მყიდველის პასუხ. გადახდ. დარღ-სას</h3>
+                  <h3 className="font-semibold text-sm">მყიდ. პასუხ. (გადახ. დარღვ.)</h3>
                 </div>
-                <div className="space-y-2">
-                  {BUYER_LIABILITY_TEMPLATES.map(t => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setBuyerLiabilityId(t.id)}
-                      className={`w-full p-3.5 rounded-xl border-2 text-left transition-all ${
-                        buyerLiabilityId === t.id ? SEVERITY_COLORS[t.severity] : "border-border hover:border-primary/30"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-sm">{t.label}</span>
-                          <span className={`text-[11px] px-1.5 py-0.5 rounded font-medium ${SEVERITY_TAG[t.severity]}`}>{t.tag}</span>
-                        </div>
-                        {buyerLiabilityId === t.id && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
+                <div className="grid grid-cols-2 gap-2">
+                  {BUYER_TEMPLATES.map(t => (
+                    <button key={t.id} type="button" onClick={() => setBuyerLiabilityId(t.id)}
+                      className={`p-3 rounded-xl border-2 text-left transition-all ${
+                        buyerLiabilityId === t.id ? SEV_BORDER[t.severity] : "border-border hover:border-primary/30"
+                      }`}>
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${SEV_TAG[t.severity]}`}>{t.tag}</span>
+                        {buyerLiabilityId === t.id && <CheckCircle2 className="w-3.5 h-3.5 text-primary ml-auto shrink-0" />}
                       </div>
-                      <p className="text-xs text-muted-foreground">{t.description}</p>
-                      <p className="text-[11px] text-muted-foreground/60 italic mt-0.5">{t.legalBasis}</p>
-                      {buyerLiabilityId === t.id && (
-                        <div className="mt-2.5 pt-2.5 border-t border-border/50 text-xs text-foreground/80 leading-relaxed">
-                          {t.text}
-                        </div>
-                      )}
+                      <p className="font-semibold text-xs leading-tight mb-0.5">{t.label}</p>
+                      <p className="text-[10px] text-muted-foreground">{t.legalBasis}</p>
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Summary */}
-              <div className="bg-muted/40 rounded-xl p-4 border border-border/60 space-y-1.5 text-sm">
-                <p className="font-semibold text-xs uppercase tracking-wide text-muted-foreground mb-2">შეჯამება</p>
-                <div className="flex gap-2"><Package className="w-4 h-4 text-primary shrink-0 mt-0.5" /><span><strong>{productName}</strong> — {quantity} {unit} × {pricePerUnit} ₾{totalPrice ? ` = ${totalPrice} ₾` : ""}</span></div>
-                <div className="flex gap-2"><Truck className="w-4 h-4 text-primary shrink-0 mt-0.5" /><span>{deliveryLocation} · {deliverySchedule}</span></div>
-                <div className="flex gap-2"><CreditCard className="w-4 h-4 text-primary shrink-0 mt-0.5" /><span>{paymentMethod} · {paymentTiming}</span></div>
-                <div className="flex gap-2"><Calendar className="w-4 h-4 text-primary shrink-0 mt-0.5" /><span>{getDurationLabel()} · შეტყობ: {noticePeriod} დღე</span></div>
-                <div className="flex gap-2"><ShieldAlert className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" /><span>ფერმ.: {sellerTpl.label}</span></div>
-                <div className="flex gap-2"><ShieldCheck className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" /><span>მყიდ.: {buyerTpl.label}</span></div>
+              {/* Summary card */}
+              <div className="bg-muted/40 rounded-xl p-3.5 border border-border/50 space-y-1.5 text-xs">
+                <p className="font-semibold text-[10px] uppercase tracking-wide text-muted-foreground mb-2">შეჯამება</p>
+                <div className="flex gap-2"><Package className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" /><span><strong>{productName}</strong> {quantity} {unit} × {pricePerUnit} ₾{totalPrice ? ` = ${totalPrice} ₾` : ""}</span></div>
+                <div className="flex gap-2"><Truck className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" /><span>{deliveryLocation} · {deliverySchedule}</span></div>
+                <div className="flex gap-2"><CreditCard className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" /><span>{paymentMethod} · {paymentTiming}</span></div>
+                <div className="flex gap-2"><Calendar className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" /><span>{contractDuration} · შეტ: {noticePeriod}</span></div>
               </div>
 
               {error && (
                 <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <p>{error}</p>
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /><p>{error}</p>
                 </div>
               )}
             </div>
           )}
 
-          {/* ══ Generating ═══════════════════════════════════════ */}
+          {/* ── Generating ───────────────────────────────────────── */}
           {step === "generating" && (
             <div className="flex flex-col items-center justify-center py-12 gap-4">
-              <div className="p-4 bg-primary/10 rounded-full">
-                <Loader2 className="w-10 h-10 text-primary animate-spin" />
+              <div className="relative">
+                <div className="p-4 bg-primary/10 rounded-full">
+                  <Scale className="w-10 h-10 text-primary" />
+                </div>
+                <div className="absolute -inset-1 border-2 border-primary/20 rounded-full animate-ping" />
               </div>
               <div className="text-center">
                 <p className="font-semibold text-lg">AI ამზადებს ხელშეკრულებას...</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  საქართველოს სამოქალაქო კოდექსის საფუძველზე
-                </p>
+                <p className="text-sm text-muted-foreground mt-1">საქართველოს სამოქ. კოდ. საფუძ-ზე</p>
               </div>
-              <div className="flex flex-col gap-1.5 text-xs text-muted-foreground mt-2 text-center">
+              <div className="text-xs text-muted-foreground space-y-1 text-center mt-1">
                 <p>• პარამეტრების ანალიზი</p>
-                <p>• პასუხისმგებლობის მუხლების ჩართვა</p>
-                <p>• ოფიციალური HTML დოკუმენტის გენ.</p>
+                <p>• სამართლებრ. მუხლების ჩართვა</p>
+                <p>• A4 HTML დოკუმენტის შექმნა</p>
               </div>
             </div>
           )}
 
-          {/* ══ Warnings ══════════════════════════════════════════ */}
+          {/* ── Warnings ─────────────────────────────────────────── */}
           {step === "warnings" && aiResult && (
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-amber-700">
                 <AlertTriangle className="w-5 h-5" />
                 <h3 className="font-semibold">სამართლებრივი გაფრთხილება</h3>
               </div>
-              <p className="text-sm text-muted-foreground">AI-ს ანალიზის შედეგად გამოვლინდა შემდეგი საკითხები:</p>
               <div className="space-y-2">
                 {aiResult.legalWarnings.map((w, i) => (
                   <div key={i} className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-xl">
@@ -797,163 +608,163 @@ export default function ContractAssistantModal({
                 ))}
               </div>
               <label className="flex items-center gap-3 cursor-pointer p-3 bg-muted/30 rounded-xl border border-border hover:bg-muted/50 transition-colors">
-                <input
-                  type="checkbox"
-                  checked={warningsAcknowledged}
-                  onChange={(e) => setWarningsAcknowledged(e.target.checked)}
-                  className="w-4 h-4 rounded"
-                />
-                <span className="text-sm">გავეცანი და მაინც გსურს გაგრძელება</span>
+                <input type="checkbox" checked={warningsAcknowledged} onChange={e => setWarningsAcknowledged(e.target.checked)} className="w-4 h-4 rounded" />
+                <span className="text-sm">გავეცანი — გავაგრძელებ</span>
               </label>
             </div>
           )}
 
-          {/* ══ Preview ═══════════════════════════════════════════ */}
+          {/* ── Preview ──────────────────────────────────────────── */}
           {step === "preview" && aiResult && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              {/* Preview header with toggle buttons */}
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
-                  <p className="font-semibold">ხელშეკრულება №{aiResult.contractNumber}</p>
+                  <p className="font-semibold text-sm">ხელშ. №{aiResult.contractNumber}</p>
                   <p className="text-xs text-muted-foreground">{aiResult.contractDate}</p>
                 </div>
-                <button
-                  onClick={handlePrint}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded-lg hover:bg-muted transition-colors"
-                >
-                  <Printer className="w-3.5 h-3.5" /> ამობეჭდვა
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleSimplify}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border font-medium transition-colors ${
+                      previewMode === "simplified"
+                        ? "bg-blue-600 text-white border-blue-600"
+                        : "border-border hover:bg-muted text-muted-foreground"
+                    }`}
+                    disabled={simplifying}
+                  >
+                    {simplifying
+                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> იანალ...</>
+                      : <><BookOpen className="w-3.5 h-3.5" /> გამარტივებული</>}
+                  </button>
+                  <button
+                    onClick={() => setPreviewMode("full")}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border font-medium transition-colors ${
+                      previewMode === "full"
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "border-border hover:bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    <Eye className="w-3.5 h-3.5" /> სრული
+                  </button>
+                  <button onClick={handlePrintPdf} className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border border-border hover:bg-muted text-muted-foreground transition-colors">
+                    <Printer className="w-3.5 h-3.5" /> PDF
+                  </button>
+                </div>
               </div>
 
-              <div
-                ref={previewRef}
-                className="border border-border rounded-xl overflow-hidden bg-white"
-                style={{ maxHeight: "440px", overflowY: "auto" }}
-              >
-                <div dangerouslySetInnerHTML={{ __html: aiResult.contractHtml }} className="contract-preview-content" />
-              </div>
+              {/* Contract display */}
+              {previewMode === "simplified" ? (
+                <div className="border border-blue-100 rounded-xl bg-blue-50 p-4">
+                  <p className="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-3">
+                    AI-ს განმარტება — გასაგებ ქართულად
+                  </p>
+                  {simplifying ? (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
+                      <Loader2 className="w-4 h-4 animate-spin text-primary" /> AI ხსნის ხელშეკრ. შინაარსს...
+                    </div>
+                  ) : (
+                    <div className="text-sm leading-relaxed whitespace-pre-line text-foreground">
+                      {simplifiedText || "..."}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="border border-border rounded-xl overflow-hidden bg-white" style={{ maxHeight: "400px", overflowY: "auto" }}>
+                  <div dangerouslySetInnerHTML={{ __html: aiResult.contractHtml }} />
+                </div>
+              )}
 
+              {/* Note */}
               <div>
-                <label className="text-xs font-medium text-muted-foreground block mb-1.5">
-                  შენიშვნა ფერმერისთვის (სურვ.)
-                </label>
+                <FieldLabel>შენიშვნა ფერმერისთვის (სურვ.)</FieldLabel>
                 <textarea
                   value={sendNote}
-                  onChange={(e) => setSendNote(e.target.value)}
+                  onChange={e => setSendNote(e.target.value)}
                   placeholder="შენიშვნა..."
-                  className="w-full min-h-[56px] p-3 rounded-xl border border-border bg-muted/30 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="w-full min-h-[52px] px-4 py-2.5 rounded-xl border border-border bg-background text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
 
-              <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-xl">
-                <AlertTriangle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                <p className="text-xs text-blue-800">
-                  ხელშეკრულება AI-ის მიერ შეიქმნა. AgroLink არ აგებს სამ. სისწორეზე პასუხს.
-                  <strong> სასურველია, გადახედოს პროფ. იურისტმა.</strong>
-                </p>
+              <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-800">AI-ის მიერ შექმნილი. <strong>სასურ. გადახ. იურისტმა.</strong></p>
               </div>
             </div>
           )}
 
-          {/* ══ Sent ══════════════════════════════════════════════ */}
+          {/* ── Sent ─────────────────────────────────────────────── */}
           {step === "sent" && (
-            <div className="space-y-6 py-4">
+            <div className="space-y-5 py-4">
               <div className="text-center">
-                <div className="w-16 h-16 rounded-full bg-green-100 text-green-600 flex items-center justify-center mx-auto mb-4">
+                <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-4">
                   <CheckCircle2 className="w-9 h-9" />
                 </div>
-                <h3 className="text-xl font-bold mb-2">ხელშეკრულება გაიგზავნა!</h3>
-                <p className="text-muted-foreground text-sm">
-                  {farmerName ? `${farmerName}-ს` : "ფერმერს"} მოვაწოდეთ ხელშეკრულება განხილვისთვის.
+                <h3 className="text-xl font-bold mb-1">ხელშეკრულება გაიგზავნა!</h3>
+                <p className="text-sm text-muted-foreground">
+                  {farmerName ? `${farmerName}-ს` : "ფერმერს"} მოვაწოდეთ განხილვისთვის.
                 </p>
               </div>
-              <div className="bg-muted/30 border border-border rounded-xl p-4 space-y-3 text-sm">
-                <p className="font-semibold">ხელშეკრულების გამოყენება:</p>
-                <div className="space-y-2 text-muted-foreground">
-                  <p><strong className="text-foreground">🖨️ ფიზიკურად:</strong> ამობეჭდეთ, ორივე მხარემ ხელი მოაწეროს, ბეჭედი. ინახეთ 2 ეგზ.</p>
-                  <p><strong className="text-foreground">💻 ელ-ად:</strong> <strong>Signify</strong> (signify.ge) ან სხვა კანონაღ. ელ. ხელმ. პლ-ა.</p>
-                </div>
-                <div className="flex items-start gap-2 p-2 bg-amber-50 border border-amber-200 rounded-lg">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <p className="text-xs text-amber-800">AI-ის მიერ შექმნილი — სასურ. გადახ. იურისტმა ხელმ-მდე.</p>
-                </div>
+              <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-2 text-sm">
+                <p className="font-semibold mb-1">ხელმოწერა:</p>
+                <p className="text-muted-foreground"><strong className="text-foreground">ფიზ.:</strong> ამობეჭდეთ → ხელი → ბეჭედი → 2 ეგზ.</p>
+                <p className="text-muted-foreground"><strong className="text-foreground">ელ.:</strong> <strong>Signify</strong> (signify.ge) — კანონაღ. ელ. ხელმ.</p>
               </div>
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="p-5 border-t border-border/60 shrink-0 flex gap-3 justify-between">
-
+        <div className="px-5 py-4 border-t border-border/60 shrink-0 flex gap-3 justify-between">
           {step === "product" && (
             <>
-              <Button variant="outline" onClick={onClose}>გაუქმება</Button>
+              <Button variant="outline" onClick={onClose}>გაუქმ.</Button>
               <Button onClick={() => setStep("payment_delivery")} disabled={!step1Valid}>
                 შემდეგი <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
             </>
           )}
-
           {step === "payment_delivery" && (
             <>
-              <Button variant="outline" onClick={() => setStep("product")}>
-                <ChevronLeft className="w-4 h-4 mr-1" /> უკან
-              </Button>
+              <Button variant="outline" onClick={() => setStep("product")}><ChevronLeft className="w-4 h-4 mr-1" /> უკ.</Button>
               <Button onClick={() => setStep("legal")} disabled={!step2Valid}>
-                შემდეგი <ChevronRight className="w-4 h-4 ml-1" />
+                შემდ. <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
             </>
           )}
-
           {step === "legal" && (
             <>
-              <Button variant="outline" onClick={() => setStep("payment_delivery")}>
-                <ChevronLeft className="w-4 h-4 mr-1" /> უკან
-              </Button>
+              <Button variant="outline" onClick={() => setStep("payment_delivery")}><ChevronLeft className="w-4 h-4 mr-1" /> უკ.</Button>
               <Button onClick={handleGenerate}>
-                <Scale className="w-4 h-4 mr-2" /> AI-ს გენერაცია
+                <Scale className="w-4 h-4 mr-2" /> AI — გენერაცია
               </Button>
             </>
           )}
-
           {step === "generating" && (
-            <div className="flex-1 flex justify-center">
-              <span className="text-sm text-muted-foreground">გთხოვთ დაიცადოთ...</span>
+            <div className="flex-1 flex justify-center items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin" /> გთხოვთ დაიცადოთ...
             </div>
           )}
-
           {step === "warnings" && (
             <>
-              <Button variant="outline" onClick={() => setStep("legal")}>
-                <RotateCcw className="w-4 h-4 mr-1" /> შეცვლა
-              </Button>
+              <Button variant="outline" onClick={() => setStep("legal")}><RotateCcw className="w-4 h-4 mr-1" /> შეც.</Button>
               <Button onClick={() => setStep("preview")} disabled={!warningsAcknowledged}>
-                გაგრძელება <ChevronRight className="w-4 h-4 ml-1" />
+                გაგრძ. <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
             </>
           )}
-
           {step === "preview" && (
             <>
-              <Button variant="outline" onClick={() => setStep("legal")}>
-                <RotateCcw className="w-4 h-4 mr-1" /> ხელახლა
-              </Button>
+              <Button variant="outline" onClick={() => setStep("legal")}><RotateCcw className="w-4 h-4 mr-1" /> ხელახ.</Button>
               <Button onClick={handleSend} disabled={isPending}>
-                {isPending
-                  ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />იგზავნება...</>
-                  : <><Send className="w-4 h-4 mr-2" />{isRevision ? "განახლება" : "გაგზავნა ფერმერს"}</>
-                }
+                {isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />იგ...</> : <><Send className="w-4 h-4 mr-2" />{isRevision ? "განახ." : "გაგ. ფ-ს"}</>}
               </Button>
             </>
           )}
-
           {step === "sent" && (
             <>
-              <Button variant="outline" onClick={handlePrint}>
-                <Printer className="w-4 h-4 mr-2" /> ამობეჭდვა
-              </Button>
-              <Button onClick={onClose}>
-                <Download className="w-4 h-4 mr-2" /> დახურვა
-              </Button>
+              <Button variant="outline" onClick={handlePrintPdf}><Printer className="w-4 h-4 mr-2" /> PDF</Button>
+              <Button onClick={onClose}>დახ.</Button>
             </>
           )}
         </div>

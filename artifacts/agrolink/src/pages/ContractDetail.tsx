@@ -1,13 +1,18 @@
 import { useState } from "react";
 import { useRoute, Link } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { PageTransition, Card, Button, Badge } from "@/components/ui/design-system";
+import { PageTransition, Card, Button } from "@/components/ui/design-system";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
 import { useGetContract, useContractAction, getGetContractQueryKey } from "@workspace/api-client-react";
-import { ArrowLeft, FileText, CheckCircle, XCircle, RotateCcw, Download, AlertTriangle, MessageSquare, Printer, BookOpen } from "lucide-react";
+import { ArrowLeft, FileText, CheckCircle, XCircle, RotateCcw, AlertTriangle, MessageSquare, Printer, BookOpen, Loader2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import ContractAssistantModal from "@/components/shared/ContractAssistantModal";
+
+function buildApiUrl(path: string): string {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  return `${base}${path}`;
+}
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   draft: { label: "დრაფტი", color: "text-muted-foreground" },
@@ -28,26 +33,70 @@ export default function ContractDetail() {
   const [showNoteFor, setShowNoteFor] = useState<string | null>(null);
   const [showReviseModal, setShowReviseModal] = useState(false);
   const [showSimplified, setShowSimplified] = useState(false);
+  const [simplifiedText, setSimplifiedText] = useState<string | null>(null);
+  const [simplifying, setSimplifying] = useState(false);
 
   const { data: contract, isLoading } = useGetContract(params?.id || "", {
-    query: { enabled: !!params?.id }
+    query: { enabled: !!params?.id },
   });
 
   const contractAction = useContractAction();
 
   const doAction = (action: "accepted" | "rejected" | "revision_requested") => {
     if (!params?.id) return;
-    contractAction.mutate({
-      contractId: params.id,
-      data: { action, note: actionNote || undefined },
-    }, {
+    contractAction.mutate({ contractId: params.id, data: { action, note: actionNote || undefined } }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetContractQueryKey(params.id!) });
         toast({ title: "მოქმედება შესრულდა" });
         setShowNoteFor(null);
         setActionNote("");
-      }
+      },
     });
+  };
+
+  const handleSimplify = async () => {
+    if (simplifiedText) {
+      setShowSimplified(v => !v);
+      return;
+    }
+    setSimplifying(true);
+    setShowSimplified(true);
+    try {
+      const res = await fetch(buildApiUrl("/api/contracts/ai-simplify"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          contractHtml: contract?.draftGeorgian || "",
+          extractedParams: {
+            productName: contract?.productName,
+            quantity: contract?.quantity,
+            unit: contract?.unit,
+            pricePerUnit: contract?.pricePerUnit,
+            deliverySchedule: contract?.deliverySchedule,
+            deliveryLocation: contract?.deliveryLocation,
+            paymentTerms: contract?.paymentTerms,
+          },
+        }),
+      });
+      const data = await res.json();
+      setSimplifiedText(data.simplifiedText || "ვერ მოხერხდა გამარტივება.");
+    } catch {
+      setSimplifiedText("სერვისი დროებით მიუწვდომელია.");
+    } finally {
+      setSimplifying(false);
+    }
+  };
+
+  const handlePrintPdf = () => {
+    if (!contract?.draftGeorgian) return;
+    const win = window.open("", "_blank");
+    if (!win) return;
+    win.document.write(`<!DOCTYPE html><html lang="ka"><head><meta charset="UTF-8">
+      <title>კონტრაქტი</title>
+      <style>@media print{body{margin:0}.no-print{display:none}}</style>
+    </head><body>${contract.draftGeorgian}<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>`);
+    win.document.close();
   };
 
   if (isAuthLoading || isLoading) {
@@ -114,76 +163,57 @@ export default function ContractDetail() {
 
           {contract.draftGeorgian && (
             <Card className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-bold">ქართული დრაფტი</h2>
+              <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
+                <h2 className="text-lg font-bold">ხელშეკრულების ტექსტი</h2>
                 <div className="flex items-center gap-2">
-                  {isFarmer && (
-                    <button
-                      onClick={() => setShowSimplified(v => !v)}
-                      className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors"
-                    >
-                      <BookOpen className="w-4 h-4" />
-                      {showSimplified ? "სრული ტექსტი" : "გამარტივებული"}
-                    </button>
-                  )}
                   <button
-                    onClick={() => {
-                    const html = `<!DOCTYPE html>
-<html lang="ka">
-<head>
-  <meta charset="UTF-8">
-  <title>კონტრაქტი</title>
-  <style>
-    body { font-family: 'Noto Sans Georgian', Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 24px; line-height: 1.7; color: #1a1a1a; }
-    h1 { color: #1a5c30; border-bottom: 2px solid #1a5c30; padding-bottom: 8px; }
-    pre { white-space: pre-wrap; font-family: inherit; background: #f8faf9; border: 1px solid #d4e8db; padding: 24px; border-radius: 8px; }
-    .warning { background: #fff8e1; border: 1px solid #ffc107; padding: 12px 16px; border-radius: 6px; font-size: 0.9em; margin-top: 24px; }
-    @media print { body { margin: 0; } .warning { display: none; } }
-  </style>
-</head>
-<body>
-  <h1>AgroLink Georgia — მიწოდების ხელშეკრულება</h1>
-  <pre>${contract.draftGeorgian!.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</pre>
-  <div class="warning">⚠️ ეს დოკუმენტი AI-ის დახმარებით შეიქმნა. იურიდიულ ძალაში შესვლამდე გთხოვთ გაიაროთ კონსულტაცია სამართლებრივ სპეციალისტთან.</div>
-  <script>window.onload = function(){ window.print(); }<\/script>
-</body>
-</html>`;
-                    const win = window.open("", "_blank");
-                    if (win) { win.document.write(html); win.document.close(); }
-                  }}
-                  className="flex items-center gap-1.5 text-sm text-primary hover:underline"
-                >
-                  <Printer className="w-4 h-4" /> PDF შენახვა
-                </button>
+                    onClick={handleSimplify}
+                    className={`flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border transition-colors ${
+                      showSimplified
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "border-border hover:bg-muted text-muted-foreground hover:text-foreground"
+                    }`}
+                    disabled={simplifying}
+                  >
+                    {simplifying
+                      ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> იანალიზებს...</>
+                      : <><BookOpen className="w-3.5 h-3.5" /> {showSimplified ? "სრული ტექსტი" : "გამარტივებული"}</>
+                    }
+                  </button>
+                  <button
+                    onClick={handlePrintPdf}
+                    className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> PDF
+                  </button>
+                </div>
               </div>
-            </div>
-            {showSimplified ? (
-              <div className="space-y-3 text-sm">
-                <p className="font-semibold text-primary">მოკლე შინაარსი (გამარტივებული)</p>
-                {[
-                  ["პროდუქტი", contract.productName],
-                  ["რაოდენობა", contract.quantity ? `${contract.quantity} ${contract.unit || ""}` : null],
-                  ["ფასი", contract.pricePerUnit ? `${contract.pricePerUnit} ₾/${contract.unit || "ერთ."}` : null],
-                  ["მიწოდება", contract.deliverySchedule],
-                  ["ადგილი", contract.deliveryLocation],
-                  ["გადახდა", contract.paymentTerms],
-                ].filter(([, v]) => v).map(([label, value]) => (
-                  <div key={label as string} className="flex items-start gap-2 p-3 bg-muted/40 rounded-xl border border-border/40">
-                    <div>
-                      <p className="text-muted-foreground text-xs">{label as string}</p>
-                      <p className="font-medium">{value as string}</p>
+
+              {showSimplified ? (
+                <div className="space-y-3">
+                  {simplifying ? (
+                    <div className="flex items-center gap-3 py-6 text-muted-foreground text-sm">
+                      <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                      AI ხელშეკრულებას ხსნის გასაგებ ენაზე...
                     </div>
-                  </div>
-                ))}
-                <p className="text-xs text-muted-foreground pt-1">
-                  ეს გამარტივებული ხედი მხოლოდ ძირითად პირობებს ასახავს. სრული ტექსტის სანახავად გამორთეთ „გამარტივებული".
-                </p>
-              </div>
-            ) : (
-              <pre className="whitespace-pre-wrap text-sm font-mono bg-muted/40 p-4 rounded-xl border border-border/60 max-h-80 overflow-y-auto">
-                {contract.draftGeorgian}
-              </pre>
-            )}
+                  ) : (
+                    <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">
+                      <p className="text-xs font-semibold text-blue-700 mb-3 uppercase tracking-wide">AI-ს განმარტება — გამარტივებული ქართულით</p>
+                      <div className="text-sm text-foreground leading-relaxed whitespace-pre-line">
+                        {simplifiedText}
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-3 pt-3 border-t border-blue-100">
+                        სრული სამართლებრივი ტექსტი — "სრული ტექსტი" ღილაკზე დაჭირებით.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="border border-border rounded-xl overflow-hidden bg-white"
+                  style={{ maxHeight: "520px", overflowY: "auto" }}>
+                  <div dangerouslySetInnerHTML={{ __html: contract.draftGeorgian }} />
+                </div>
+              )}
             </Card>
           )}
 
@@ -197,44 +227,23 @@ export default function ContractDetail() {
           {canFarmerAct && (
             <Card className="p-6 space-y-4">
               <h2 className="text-lg font-bold">თქვენი გადაწყვეტილება</h2>
-              
               {showNoteFor && (
-                <div>
-                  <textarea
-                    value={actionNote}
-                    onChange={(e) => setActionNote(e.target.value)}
-                    placeholder="კომენტარი (სურვილისამებრ)..."
-                    className="w-full min-h-[80px] p-3 rounded-xl border border-border bg-muted/30 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 mb-3"
-                  />
-                </div>
+                <textarea
+                  value={actionNote}
+                  onChange={(e) => setActionNote(e.target.value)}
+                  placeholder="კომენტარი (სურვილისამებრ)..."
+                  className="w-full min-h-[80px] p-3 rounded-xl border border-border bg-muted/30 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 mb-3"
+                />
               )}
-
               <div className="flex gap-3 flex-wrap">
-                <Button
-                  onClick={() => showNoteFor === "accepted" ? doAction("accepted") : setShowNoteFor("accepted")}
-                  className="bg-emerald-600 hover:bg-emerald-700 gap-2"
-                  disabled={contractAction.isPending}
-                >
-                  <CheckCircle className="w-4 h-4" />
-                  {showNoteFor === "accepted" ? "დადასტურება" : "მიღება"}
+                <Button onClick={() => showNoteFor === "accepted" ? doAction("accepted") : setShowNoteFor("accepted")} className="bg-emerald-600 hover:bg-emerald-700 gap-2" disabled={contractAction.isPending}>
+                  <CheckCircle className="w-4 h-4" /> {showNoteFor === "accepted" ? "დადასტურება" : "მიღება"}
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => showNoteFor === "revision_requested" ? doAction("revision_requested") : setShowNoteFor("revision_requested")}
-                  disabled={contractAction.isPending}
-                  className="gap-2"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  {showNoteFor === "revision_requested" ? "გაგზავნა" : "კორექტირება"}
+                <Button variant="outline" onClick={() => showNoteFor === "revision_requested" ? doAction("revision_requested") : setShowNoteFor("revision_requested")} disabled={contractAction.isPending} className="gap-2">
+                  <RotateCcw className="w-4 h-4" /> {showNoteFor === "revision_requested" ? "გაგზავნა" : "კორექტირება"}
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => showNoteFor === "rejected" ? doAction("rejected") : setShowNoteFor("rejected")}
-                  disabled={contractAction.isPending}
-                  className="border-destructive/50 text-destructive hover:bg-destructive/5 gap-2"
-                >
-                  <XCircle className="w-4 h-4" />
-                  {showNoteFor === "rejected" ? "უარყოფა" : "უარი"}
+                <Button variant="outline" onClick={() => showNoteFor === "rejected" ? doAction("rejected") : setShowNoteFor("rejected")} disabled={contractAction.isPending} className="border-destructive/50 text-destructive hover:bg-destructive/5 gap-2">
+                  <XCircle className="w-4 h-4" /> {showNoteFor === "rejected" ? "უარყოფა" : "უარი"}
                 </Button>
               </div>
             </Card>
@@ -244,11 +253,7 @@ export default function ContractDetail() {
             <Card className="p-6">
               <h2 className="text-lg font-bold mb-4">დამტკიცება</h2>
               <p className="text-sm text-muted-foreground mb-4">ფერმერმა დაეთანხმა კონტრაქტს. თქვენი დასტური საჭიროა.</p>
-              <Button
-                onClick={() => doAction("accepted")}
-                disabled={contractAction.isPending}
-                className="bg-emerald-600 hover:bg-emerald-700 gap-2"
-              >
+              <Button onClick={() => doAction("accepted")} disabled={contractAction.isPending} className="bg-emerald-600 hover:bg-emerald-700 gap-2">
                 <CheckCircle className="w-4 h-4" /> კონტრაქტის დამტკიცება
               </Button>
             </Card>
@@ -260,15 +265,10 @@ export default function ContractDetail() {
                 <RotateCcw className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div>
                   <h2 className="text-lg font-bold text-amber-900">კორექტირება მოთხოვნილია</h2>
-                  <p className="text-sm text-amber-800 mt-1">
-                    ფერმერმა მოითხოვა კონტრაქტის შეცვლა. გადახედეთ პირობებს და გაგზავნეთ განახლებული ვერსია.
-                  </p>
+                  <p className="text-sm text-amber-800 mt-1">ფერმერმა მოითხოვა კონტრაქტის შეცვლა. გადახედეთ პირობებს და გაგზავნეთ განახლებული ვერსია.</p>
                 </div>
               </div>
-              <Button
-                onClick={() => setShowReviseModal(true)}
-                className="bg-amber-600 hover:bg-amber-700 gap-2 text-white"
-              >
+              <Button onClick={() => setShowReviseModal(true)} className="bg-amber-600 hover:bg-amber-700 gap-2 text-white">
                 <RotateCcw className="w-4 h-4" /> კონტრაქტის განახლება
               </Button>
             </Card>
