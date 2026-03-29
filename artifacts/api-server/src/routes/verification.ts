@@ -7,8 +7,14 @@ import {
 } from "@workspace/api-zod";
 import { kycProvider } from "../kyc/index";
 import crypto from "crypto";
+import multer from "multer";
 
 const router: IRouter = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+function bufferToDataUrl(buf: Buffer, mimeType: string): string {
+  return `data:${mimeType};base64,${buf.toString("base64")}`;
+}
 
 router.get("/verification/status", async (req: Request, res: Response) => {
   if (!req.isAuthenticated()) {
@@ -149,6 +155,68 @@ router.get("/verification/mobile-session/:token", async (req: Request, res: Resp
     idImageUrl: session.idImageUrl ?? null,
     selfieUrl: session.selfieUrl ?? null,
     expiresAt: session.expiresAt.toISOString(),
+  });
+});
+
+// POST /api/verification/upload-image — desktop authenticated file upload (returns data URL)
+router.post("/verification/upload-image", upload.single("file"), async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  if (!req.file) {
+    res.status(400).json({ error: "No file uploaded" });
+    return;
+  }
+  const mime = req.file.mimetype || "image/jpeg";
+  const url = bufferToDataUrl(req.file.buffer, mime);
+  res.json({ url });
+});
+
+// POST /api/verification/mobile-session/:token/upload-image — mobile token-auth file upload
+router.post("/verification/mobile-session/:token/upload-image", upload.single("file"), async (req: Request, res: Response) => {
+  const { token } = req.params;
+  const { type } = req.body as { type?: "id" | "selfie" };
+
+  if (!req.file) {
+    res.status(400).json({ error: "No file uploaded" });
+    return;
+  }
+  if (!type || !["id", "selfie"].includes(type)) {
+    res.status(400).json({ error: "Missing type (id or selfie)" });
+    return;
+  }
+
+  const [session] = await db.select().from(verificationMobileSessionsTable).where(
+    and(
+      eq(verificationMobileSessionsTable.token, token),
+      gt(verificationMobileSessionsTable.expiresAt, new Date()),
+    )
+  );
+  if (!session) {
+    res.status(404).json({ error: "Session not found or expired" });
+    return;
+  }
+
+  const mime = req.file.mimetype || "image/jpeg";
+  const imageUrl = bufferToDataUrl(req.file.buffer, mime);
+
+  const idImageUrl = type === "id" ? imageUrl : (session.idImageUrl ?? null);
+  const selfieUrl = type === "selfie" ? imageUrl : (session.selfieUrl ?? null);
+  const newStatus = idImageUrl && selfieUrl ? "complete" : idImageUrl || selfieUrl ? "partial" : "pending";
+
+  const [updated] = await db.update(verificationMobileSessionsTable).set({
+    idImageUrl: idImageUrl ?? undefined,
+    selfieUrl: selfieUrl ?? undefined,
+    status: newStatus as "pending" | "partial" | "complete",
+    updatedAt: new Date(),
+  }).where(eq(verificationMobileSessionsTable.token, token)).returning();
+
+  res.json({
+    url: imageUrl,
+    status: updated.status,
+    idImageUrl: updated.idImageUrl ?? null,
+    selfieUrl: updated.selfieUrl ?? null,
   });
 });
 

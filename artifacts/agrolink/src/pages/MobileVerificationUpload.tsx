@@ -155,37 +155,17 @@ export default function MobileVerificationUpload() {
     }
   }
 
-  async function requestUploadUrl(file: File): Promise<{ uploadURL: string; objectPath: string }> {
-    const res = await fetch("/api/storage/uploads/request-url", {
+  async function uploadFileToSession(file: File, type: "id" | "selfie"): Promise<SessionData> {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("type", type);
+    const res = await fetch(`/api/verification/mobile-session/${token}/upload-image`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type || "image/jpeg" }),
+      body: formData,
     });
-    if (!res.ok) throw new Error("Failed to get upload URL");
-    return res.json();
-  }
-
-  async function uploadFileToStorage(file: File): Promise<string> {
-    const { uploadURL, objectPath } = await requestUploadUrl(file);
-    const putRes = await fetch(uploadURL, {
-      method: "PUT",
-      body: file,
-      headers: { "Content-Type": file.type || "image/jpeg" },
-    });
-    if (!putRes.ok) throw new Error("Upload failed");
-    return `/api/storage${objectPath}`;
-  }
-
-  async function patchSession(update: { idImageUrl?: string; selfieUrl?: string }) {
-    const res = await fetch(`/api/verification/mobile-session/${token}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(update),
-    });
-    if (!res.ok) throw new Error("Session update failed");
-    const data: SessionData = await res.json();
-    setSession(prev => prev ? { ...prev, ...data } : data);
-    return data;
+    if (!res.ok) throw new Error("Upload failed");
+    const data = await res.json();
+    return data as SessionData;
   }
 
   async function handleIdFile(file: File) {
@@ -193,8 +173,8 @@ export default function MobileVerificationUpload() {
     setUploadError(null);
     setIdPreview(URL.createObjectURL(file));
     try {
-      const url = await uploadFileToStorage(file);
-      await patchSession({ idImageUrl: url });
+      const data = await uploadFileToSession(file, "id");
+      setSession(prev => prev ? { ...prev, ...data } : data);
     } catch {
       setUploadError("ატვირთვა ვერ მოხერხდა. სცადეთ თავიდან.");
       setIdPreview(null);
@@ -208,8 +188,8 @@ export default function MobileVerificationUpload() {
     setUploadError(null);
     setSelfiePreview(URL.createObjectURL(file));
     try {
-      const url = await uploadFileToStorage(file);
-      await patchSession({ selfieUrl: url });
+      const data = await uploadFileToSession(file, "selfie");
+      setSession(prev => prev ? { ...prev, ...data } : data);
     } catch {
       setUploadError("ატვირთვა ვერ მოხერხდა. სცადეთ თავიდან.");
       setSelfiePreview(null);

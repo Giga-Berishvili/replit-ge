@@ -7,7 +7,6 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useGetVerificationStatus, useSubmitVerification } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { useUpload } from "@workspace/object-storage-web";
 import QRCode from "react-qr-code";
 import {
   ShieldCheck, ShieldAlert, ShieldX, Clock, Upload, CheckCircle2,
@@ -139,34 +138,56 @@ function DesktopUploadTab({
   onSubmit: (idImageUrl: string, selfieUrl: string) => void;
   isSubmitting: boolean;
 }) {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   const [idImageUrl, setIdImageUrl] = useState<string | null>(null);
   const [selfieUrl, setSelfieUrl] = useState<string | null>(null);
   const [idPreview, setIdPreview] = useState<string | null>(null);
   const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
+  const [idUploading, setIdUploading] = useState(false);
+  const [selfieUploading, setSelfieUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const idUpload = useUpload({
-    onSuccess: r => {
-      const url = `/api/storage${r.objectPath}`;
-      setIdImageUrl(url);
-    },
-  });
-  const selfieUpload = useUpload({
-    onSuccess: r => {
-      const url = `/api/storage${r.objectPath}`;
-      setSelfieUrl(url);
-    },
-  });
+  async function uploadVerificationFile(file: File): Promise<string> {
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await fetch(`${base}/api/verification/upload-image`, {
+      method: "POST",
+      credentials: "include",
+      body: formData,
+    });
+    if (!res.ok) throw new Error("Upload failed");
+    const data = await res.json();
+    return data.url as string;
+  }
 
   async function handleIdFile(file: File) {
-    const preview = URL.createObjectURL(file);
-    setIdPreview(preview);
-    await idUpload.uploadFile(file);
+    setIdUploading(true);
+    setUploadError(null);
+    setIdPreview(URL.createObjectURL(file));
+    try {
+      const url = await uploadVerificationFile(file);
+      setIdImageUrl(url);
+    } catch {
+      setUploadError("ფოტოს ატვირთვა ვერ მოხერხდა. სცადეთ თავიდან.");
+      setIdPreview(null);
+    } finally {
+      setIdUploading(false);
+    }
   }
 
   async function handleSelfieFile(file: File) {
-    const preview = URL.createObjectURL(file);
-    setSelfiePreview(preview);
-    await selfieUpload.uploadFile(file);
+    setSelfieUploading(true);
+    setUploadError(null);
+    setSelfiePreview(URL.createObjectURL(file));
+    try {
+      const url = await uploadVerificationFile(file);
+      setSelfieUrl(url);
+    } catch {
+      setUploadError("ფოტოს ატვირთვა ვერ მოხერხდა. სცადეთ თავიდან.");
+      setSelfiePreview(null);
+    } finally {
+      setSelfieUploading(false);
+    }
   }
 
   const canSubmit = !!idImageUrl && !!selfieUrl && !isSubmitting;
@@ -177,7 +198,7 @@ function DesktopUploadTab({
         label="📄 პირადობის დოკუმენტი"
         hint="JPG, PNG · პასპორტი ან პირადობის მოწმობა"
         previewUrl={idPreview}
-        isUploading={idUpload.isUploading}
+        isUploading={idUploading}
         onFileSelect={handleIdFile}
         onClear={() => { setIdImageUrl(null); setIdPreview(null); }}
       />
@@ -185,10 +206,16 @@ function DesktopUploadTab({
         label="🤳 სელფი"
         hint="JPG, PNG · სახე + დოკუმენტი ერთ ფოტოში"
         previewUrl={selfiePreview}
-        isUploading={selfieUpload.isUploading}
+        isUploading={selfieUploading}
         onFileSelect={handleSelfieFile}
         onClear={() => { setSelfieUrl(null); setSelfiePreview(null); }}
       />
+      {uploadError && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+          <p className="text-sm text-red-700">{uploadError}</p>
+        </div>
+      )}
       <div className="bg-muted/50 rounded-xl p-4">
         <h4 className="text-sm font-semibold mb-2">მოთხოვნები:</h4>
         <ul className="text-xs text-muted-foreground space-y-1">
