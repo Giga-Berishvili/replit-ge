@@ -202,11 +202,22 @@ export default function PublicProfile() {
                 )}
               </div>
 
-              {canMessage && isFarmer && listings.length > 0 && (
+              {/* Restaurant viewer → farmer profile: link to first listing to start chat */}
+              {canMessage && isFarmer && listings.length > 0 && userProfile?.role === "restaurant" && (
                 <Link href={`/listings/${listings[0].id}`}>
                   <Button size="sm" className="flex items-center gap-1.5">
                     <MessageSquare className="w-4 h-4" />
-                    მიმართვა
+                    დაუკავშირდი
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Button>
+                </Link>
+              )}
+              {/* Farmer viewer → restaurant profile: show listings (farmer finds products) */}
+              {canMessage && isRestaurant && userProfile?.role === "farmer" && (
+                <Link href={`/listings?search=${encodeURIComponent(displayName)}`}>
+                  <Button size="sm" variant="outline" className="flex items-center gap-1.5">
+                    <Package className="w-4 h-4" />
+                    განცხადებები
                     <ChevronRight className="w-3.5 h-3.5" />
                   </Button>
                 </Link>

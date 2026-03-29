@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useRoute } from "wouter";
+import { useRoute, Link } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Input, Button, Card } from "@/components/ui/design-system";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
@@ -13,7 +13,6 @@ import {
   Send, ArrowLeft, FileText, Circle, ShieldCheck, Paperclip,
   File as FileIcon, ImageIcon, Check, CheckCheck, X, Package, Star,
 } from "lucide-react";
-import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { useChatWebSocket, type WSMessage } from "@/hooks/use-websocket";
 import ContractAssistantModal from "@/components/shared/ContractAssistantModal";
@@ -46,6 +45,9 @@ async function uploadFile(file: File): Promise<AttachmentPayload> {
   };
 }
 
+const REVIEW_DISMISS_KEY = (convId: string) => `review_dismissed_${convId}`;
+const REVIEW_THRESHOLD = 5;
+
 export default function ChatDetail() {
   const [, params] = useRoute("/messages/:id");
   const { userProfile, isLoading: isAuthLoading } = useAuthGuard(true);
@@ -56,6 +58,7 @@ export default function ChatDetail() {
   const [typingUser, setTypingUser] = useState<string | null>(null);
   const [showContractModal, setShowContractModal] = useState(false);
   const [showRatingForm, setShowRatingForm] = useState(false);
+  const [ratingDismissed, setRatingDismissed] = useState(false);
   const [pendingAttachment, setPendingAttachment] = useState<AttachmentPayload | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,7 +81,6 @@ export default function ChatDetail() {
       queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(params?.id || "") });
     }
     if (msg.type === "read_receipt" && msg.conversationId === params?.id) {
-      // Recipient opened chat and read our messages — update isRead in cache
       queryClient.setQueryData(
         getGetMessagesQueryKey(params?.id || ""),
         (old: unknown) => {
@@ -101,11 +103,42 @@ export default function ChatDetail() {
 
   const { connected, sendMessage, sendTyping } = useChatWebSocket(params?.id, handleWSMessage);
 
-  const isFarmerRole = userProfile?.role === "farmer";
+  const isFarmer = userProfile?.role === "farmer";
+
+  // Other party's userId for profile links and review
+  const otherUserId = chat
+    ? (isFarmer ? chat.restaurantId : chat.farmerId)
+    : null;
+
+  // Eligibility check for BOTH farmer and restaurant
   const { data: ratingEligibility } = useReviewEligibility(
-    isFarmerRole ? (params?.id ?? null) : null,
-    isFarmerRole ? (chat?.restaurantId ?? null) : null,
+    params?.id ?? null,
+    otherUserId ?? null,
   );
+
+  const messages = msgsData?.messages ?? [];
+  const msgCount = messages.filter(m => m.messageType === "text" || m.messageType === "file").length;
+  const shouldAutoPromptReview = !!(
+    ratingEligibility?.eligible &&
+    msgCount >= REVIEW_THRESHOLD &&
+    !ratingDismissed &&
+    !showRatingForm
+  );
+
+  // Check localStorage dismiss flag once chat loads
+  useEffect(() => {
+    if (params?.id) {
+      const dismissed = localStorage.getItem(REVIEW_DISMISS_KEY(params.id));
+      if (dismissed) setRatingDismissed(true);
+    }
+  }, [params?.id]);
+
+  // Auto-show review prompt when threshold is crossed
+  useEffect(() => {
+    if (shouldAutoPromptReview) {
+      setShowRatingForm(true);
+    }
+  }, [shouldAutoPromptReview]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -126,7 +159,6 @@ export default function ChatDetail() {
       }
       setMsgContent("");
     } else {
-      // HTTP fallback when WebSocket is not connected
       try {
         const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         const res = await fetch(`${base}/api/conversations/${params.id}/messages`, {
@@ -141,7 +173,7 @@ export default function ChatDetail() {
           refetchMessages();
         }
       } catch {
-        // silent — WS will retry connection
+        // silent — WS will retry
       }
     }
   };
@@ -166,6 +198,21 @@ export default function ChatDetail() {
     }
   };
 
+  const handleDismissReview = () => {
+    if (params?.id) {
+      localStorage.setItem(REVIEW_DISMISS_KEY(params.id), "1");
+    }
+    setRatingDismissed(true);
+    setShowRatingForm(false);
+  };
+
+  const handleReviewSuccess = () => {
+    setShowRatingForm(false);
+    setRatingDismissed(true);
+    if (params?.id) localStorage.setItem(REVIEW_DISMISS_KEY(params.id), "1");
+    queryClient.invalidateQueries({ queryKey: ["reviews", "eligibility"] });
+  };
+
   if (isAuthLoading || isChatLoading) {
     return (
       <AppLayout>
@@ -179,9 +226,7 @@ export default function ChatDetail() {
 
   if (!chat) return null;
 
-  const isFarmer = userProfile?.role === "farmer";
   const otherName = isFarmer ? chat.restaurantName : chat.farmerName;
-  const messages = msgsData?.messages ?? [];
 
   return (
     <AppLayout>
@@ -193,12 +238,20 @@ export default function ChatDetail() {
             <Link href="/messages" className="p-2 hover:bg-muted rounded-full transition-colors">
               <ArrowLeft className="w-5 h-5" />
             </Link>
-            <div className="w-11 h-11 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-lg shrink-0">
-              {otherName?.charAt(0) || "U"}
-            </div>
+            {/* Avatar → clickable to public profile */}
+            <Link href={otherUserId ? `/users/${otherUserId}` : "#"}>
+              <div className="w-11 h-11 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-lg shrink-0 hover:bg-primary/20 transition-colors cursor-pointer">
+                {otherName?.charAt(0) || "U"}
+              </div>
+            </Link>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-bold text-base leading-tight">{otherName}</h2>
+                {/* Name → clickable to public profile */}
+                <Link href={otherUserId ? `/users/${otherUserId}` : "#"}>
+                  <h2 className="font-bold text-base leading-tight hover:text-primary transition-colors cursor-pointer">
+                    {otherName}
+                  </h2>
+                </Link>
                 {!isFarmer && chat.farmerVerified && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
                     <ShieldCheck className="w-3 h-3" /> ვერიფ.
@@ -228,7 +281,7 @@ export default function ChatDetail() {
           </div>
 
           <div className="flex gap-2 shrink-0">
-            {isFarmer && ratingEligibility?.eligible && (
+            {ratingEligibility?.eligible && (
               <Button
                 variant="outline"
                 size="sm"
@@ -251,19 +304,32 @@ export default function ChatDetail() {
           </div>
         </Card>
 
-        {/* Farmer rates restaurant — only when eligible */}
-        {isFarmer && ratingEligibility?.eligible && showRatingForm && (
+        {/* Review form — shown for BOTH farmer and restaurant when eligible */}
+        {showRatingForm && ratingEligibility?.eligible && otherUserId && (
           <div className="shrink-0 mb-2">
             <StarRatingForm
-              revieweeId={chat.restaurantId}
-              revieweeName={chat.restaurantName ?? undefined}
+              revieweeId={otherUserId}
+              revieweeName={otherName ?? undefined}
               conversationId={chat.id}
-              onSuccess={() => {
-                setShowRatingForm(false);
-                queryClient.invalidateQueries({ queryKey: ["reviews", "eligibility"] });
-              }}
-              onCancel={() => setShowRatingForm(false)}
+              onSuccess={handleReviewSuccess}
+              onCancel={handleDismissReview}
             />
+          </div>
+        )}
+
+        {/* Auto-prompt banner — appears once when threshold is crossed */}
+        {!showRatingForm && ratingEligibility?.eligible && msgCount >= REVIEW_THRESHOLD && !ratingDismissed && (
+          <div className="shrink-0 mb-2 flex items-center gap-3 px-4 py-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl text-sm">
+            <Star className="w-4 h-4 text-amber-500 shrink-0" />
+            <span className="flex-1 text-amber-800 dark:text-amber-300">
+              გსურთ შეაფასოთ <strong>{otherName}</strong>?
+            </span>
+            <Button size="sm" variant="outline" className="border-amber-400 text-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/30" onClick={() => setShowRatingForm(true)}>
+              შეფასება
+            </Button>
+            <button onClick={handleDismissReview} className="text-amber-400 hover:text-amber-600">
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
 
@@ -316,7 +382,6 @@ export default function ChatDetail() {
                         : "bg-card border border-border shadow-sm rounded-tl-sm"
                     }`}
                   >
-                    {/* Attachments */}
                     {msgAttachments.map((att, i) => {
                       const isImage = att.fileType?.startsWith("image/");
                       return isImage ? (
