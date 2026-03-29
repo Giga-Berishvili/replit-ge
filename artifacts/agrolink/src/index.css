@@ -4,113 +4,170 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-background: hsl(0 0% 100%);
-  --color-foreground: hsl(0 0% 10%);
-  
-  --color-primary: hsl(148 60% 28%);
-  --color-primary-foreground: hsl(0 0% 98%);
-  
-  --color-secondary: hsl(148 20% 96%);
-  --color-secondary-foreground: hsl(148 60% 20%);
-  
-  --color-muted: hsl(0 0% 96%);
-  --color-muted-foreground: hsl(0 0% 40%);
-  
-  --color-accent: hsl(148 40% 94%);
-  --color-accent-foreground: hsl(148 60% 20%);
-  
-  --color-destructive: hsl(0 84% 60%);
-  --color-destructive-foreground: hsl(0 0% 100%);
-  
-  --color-border: hsl(0 0% 90%);
-  --color-input: hsl(0 0% 90%);
-  --color-ring: hsl(148 60% 28%);
-  
-  --color-card: hsl(0 0% 100%);
-  --color-card-foreground: hsl(0 0% 10%);
-  --color-card-border: hsl(0 0% 92%);
+  /* ── Light palette ──────────────────────────────────────── */
+  --color-background: hsl(40 25% 97.5%);
+  --color-foreground: hsl(0 0% 9%);
 
-  --font-sans: "Helvetica Neue", Arial, 'Noto Sans Georgian', sans-serif;
-  --font-display: "Helvetica Neue", Arial, 'Noto Sans Georgian', sans-serif;
+  --color-primary: hsl(148 58% 26%);
+  --color-primary-foreground: hsl(0 0% 98%);
+
+  --color-secondary: hsl(148 20% 94%);
+  --color-secondary-foreground: hsl(148 58% 18%);
+
+  --color-muted: hsl(40 10% 94%);
+  --color-muted-foreground: hsl(0 0% 42%);
+
+  --color-accent: hsl(148 38% 92%);
+  --color-accent-foreground: hsl(148 58% 18%);
+
+  --color-destructive: hsl(0 82% 58%);
+  --color-destructive-foreground: hsl(0 0% 100%);
+
+  --color-border: hsl(0 0% 87%);
+  --color-input: hsl(0 0% 87%);
+  --color-ring: hsl(148 58% 26%);
+
+  --color-card: hsl(0 0% 100%);
+  --color-card-foreground: hsl(0 0% 9%);
+  --color-card-border: hsl(0 0% 90%);
+
+  --font-sans: 'Noto Sans Georgian', "Helvetica Neue", Arial, sans-serif;
+  --font-display: 'Noto Sans Georgian', "Helvetica Neue", Arial, sans-serif;
+
+  --radius: 0.75rem;
 }
 
 :root {
-  --background: 0 0% 100%;
-  --foreground: 0 0% 10%;
-  --primary: 148 60% 28%;
+  --background: 40 25% 97.5%;
+  --foreground: 0 0% 9%;
+  --primary: 148 58% 26%;
   --primary-foreground: 0 0% 98%;
-  --secondary: 148 20% 96%;
-  --secondary-foreground: 148 60% 20%;
-  --muted: 0 0% 96%;
-  --muted-foreground: 0 0% 40%;
-  --accent: 148 40% 94%;
-  --accent-foreground: 148 60% 20%;
-  --destructive: 0 84% 60%;
+  --secondary: 148 20% 94%;
+  --secondary-foreground: 148 58% 18%;
+  --muted: 40 10% 94%;
+  --muted-foreground: 0 0% 42%;
+  --accent: 148 38% 92%;
+  --accent-foreground: 148 58% 18%;
+  --destructive: 0 82% 58%;
   --destructive-foreground: 0 0% 100%;
-  --border: 0 0% 90%;
-  --input: 0 0% 90%;
-  --ring: 148 60% 28%;
+  --border: 0 0% 87%;
+  --input: 0 0% 87%;
+  --ring: 148 58% 26%;
   --card: 0 0% 100%;
-  --card-foreground: 0 0% 10%;
-  --card-border: 0 0% 92%;
+  --card-foreground: 0 0% 9%;
+  --card-border: 0 0% 90%;
 }
 
 /* ─── Dark Mode ──────────────────────────────────────────────────── */
 .dark {
   --background: 0 0% 7%;
-  --foreground: 0 0% 95%;
-  --primary: 148 55% 42%;
+  --foreground: 0 0% 94%;
+  --primary: 148 50% 40%;
   --primary-foreground: 0 0% 5%;
-  --secondary: 148 15% 14%;
-  --secondary-foreground: 148 55% 80%;
-  --muted: 0 0% 13%;
-  --muted-foreground: 0 0% 55%;
-  --accent: 148 20% 16%;
-  --accent-foreground: 148 55% 80%;
-  --destructive: 0 72% 55%;
+  --secondary: 148 14% 13%;
+  --secondary-foreground: 148 50% 78%;
+  --muted: 0 0% 12%;
+  --muted-foreground: 0 0% 52%;
+  --accent: 148 18% 15%;
+  --accent-foreground: 148 50% 78%;
+  --destructive: 0 70% 52%;
   --destructive-foreground: 0 0% 100%;
-  --border: 0 0% 18%;
-  --input: 0 0% 18%;
-  --ring: 148 55% 42%;
-  --card: 0 0% 10%;
-  --card-foreground: 0 0% 95%;
-  --card-border: 0 0% 16%;
+  --border: 0 0% 17%;
+  --input: 0 0% 17%;
+  --ring: 148 50% 40%;
+  --card: 0 0% 9.5%;
+  --card-foreground: 0 0% 94%;
+  --card-border: 0 0% 15%;
 }
 
 .dark {
   --color-background: hsl(0 0% 7%);
-  --color-foreground: hsl(0 0% 95%);
-  --color-primary: hsl(148 55% 42%);
+  --color-foreground: hsl(0 0% 94%);
+  --color-primary: hsl(148 50% 40%);
   --color-primary-foreground: hsl(0 0% 5%);
-  --color-secondary: hsl(148 15% 14%);
-  --color-secondary-foreground: hsl(148 55% 80%);
-  --color-muted: hsl(0 0% 13%);
-  --color-muted-foreground: hsl(0 0% 55%);
-  --color-accent: hsl(148 20% 16%);
-  --color-accent-foreground: hsl(148 55% 80%);
-  --color-destructive: hsl(0 72% 55%);
+  --color-secondary: hsl(148 14% 13%);
+  --color-secondary-foreground: hsl(148 50% 78%);
+  --color-muted: hsl(0 0% 12%);
+  --color-muted-foreground: hsl(0 0% 52%);
+  --color-accent: hsl(148 18% 15%);
+  --color-accent-foreground: hsl(148 50% 78%);
+  --color-destructive: hsl(0 70% 52%);
   --color-destructive-foreground: hsl(0 0% 100%);
-  --color-border: hsl(0 0% 18%);
-  --color-input: hsl(0 0% 18%);
-  --color-ring: hsl(148 55% 42%);
-  --color-card: hsl(0 0% 10%);
-  --color-card-foreground: hsl(0 0% 95%);
-  --color-card-border: hsl(0 0% 16%);
+  --color-border: hsl(0 0% 17%);
+  --color-input: hsl(0 0% 17%);
+  --color-ring: hsl(148 50% 40%);
+  --color-card: hsl(0 0% 9.5%);
+  --color-card-foreground: hsl(0 0% 94%);
+  --color-card-border: hsl(0 0% 15%);
 }
 
+/* ─── Base ───────────────────────────────────────────────────────── */
 @layer base {
+  *, *::before, *::after {
+    border-color: hsl(var(--border));
+  }
+
   body {
-    @apply bg-background text-foreground antialiased font-sans selection:bg-primary/20 selection:text-primary;
-    font-family: "Helvetica Neue", Arial, 'Noto Sans Georgian', sans-serif;
-    transition: background-color 0.2s ease, color 0.2s ease;
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Noto Sans Georgian', "Helvetica Neue", Arial, sans-serif;
+    font-feature-settings: "kern" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  ::selection {
+    background: hsl(var(--primary) / 0.18);
+    color: hsl(var(--primary));
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Noto Sans Georgian', "Helvetica Neue", Arial, sans-serif;
+    letter-spacing: -0.01em;
   }
 }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 99px; }
+/* ─── Scrollbar ──────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.4);
+}
 
+/* ─── Utilities ──────────────────────────────────────────────────── */
 @layer utilities {
-  .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .sidebar-nav-item {
+    @apply flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-all duration-150 text-sm relative;
+  }
+
+  .sidebar-nav-item-active {
+    @apply bg-primary/8 text-primary;
+  }
+
+  .sidebar-nav-item-active::before {
+    content: '';
+    @apply absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-primary rounded-r-full;
+  }
+
+  .sidebar-nav-item-inactive {
+    @apply text-muted-foreground hover:bg-muted/60 hover:text-foreground;
+  }
+}
+
+/* ─── Contract preview styles ────────────────────────────────────── */
+.contract-preview-content {
+  font-family: 'Noto Sans Georgian', 'Sylfaen', Georgia, serif;
 }

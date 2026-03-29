@@ -6,62 +6,71 @@ import {
   MessageSquare, FileText, BarChart3, MapPin, Truck, Award, Users,
   ChevronDown, Sun, Moon,
 } from "lucide-react";
-import { Button, PageTransition } from "@/components/ui/design-system";
+import { Button, PageTransition, Badge } from "@/components/ui/design-system";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
 import { useAuth } from "@workspace/replit-auth-web";
 import { useTheme } from "@/lib/theme";
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 28 },
-  show: (i: number) => ({ opacity: 1, y: 0, transition: { duration: 0.55, delay: i * 0.1, ease: "easeOut" } }),
+  hidden: { opacity: 0, y: 20 },
+  show: (i: number) => ({
+    opacity: 1, y: 0,
+    transition: { duration: 0.5, delay: i * 0.08, ease: "easeOut" },
+  }),
 };
 
 const STATS = [
-  { value: "500+", label: "ფერმერი" },
+  { value: "500+", label: "ვერიფ. ფერმერი" },
   { value: "120+", label: "ბიზნეს-პარტნიორი" },
   { value: "12", label: "რეგიონი" },
   { value: "98%", label: "კმაყოფილება" },
 ];
 
 const HOW_FARMER = [
-  { step: "01", title: "რეგისტრაცია", desc: "შექმენით ფერმერის პროფილი, მიუთითეთ თქვენი ფერმა, ტიპი და რეგიონი." },
-  { step: "02", title: "განცხადების ატვირთვა", desc: "დაამატეთ პროდუქტი, ფასი, რაოდენობა და მიწოდების პირობები." },
-  { step: "03", title: "შეთანხმება", desc: "ესაუბრეთ მყიდველებს პირდაპირ, გააფორმეთ ხელშეკრულება." },
-  { step: "04", title: "გაყიდვა", desc: "მიაწოდეთ პროდუქტი, მიიღეთ შეფასება და გაიზარდეთ." },
+  { step: "01", title: "პროფილის შექმნა", desc: "შექმენით ფერმერის პროფილი — ფერმა, ტიპი, რეგიონი." },
+  { step: "02", title: "განცხადება", desc: "დაამატეთ პროდუქტი, ფასი, რაოდენობა, მიწოდების პირობები." },
+  { step: "03", title: "კომუნიკაცია", desc: "ჩატი პირდაპირ მყიდველთან. სწრაფი შეთანხმება." },
+  { step: "04", title: "გაყიდვა", desc: "მიაწოდეთ, მიიღეთ შეფასება, გაიზარდეთ." },
 ];
 
 const HOW_BUSINESS = [
-  { step: "01", title: "რეგისტრაცია", desc: "შექმენით ბიზნეს-პროფილი, მიუთითეთ სახეობა და მოთხოვნები." },
-  { step: "02", title: "ძიება", desc: "გამოიყენეთ ფილტრები — კატეგორია, რეგიონი, ფასი, ვერიფიკაცია." },
-  { step: "03", title: "კომუნიკაცია", desc: "ჩატი პირდაპირ ფერმერთან, სწრაფი შეთანხმება." },
+  { step: "01", title: "ბიზნეს-პროფილი", desc: "რეგისტრაცია — სახეობა, მოთხოვნები, ლოკაცია." },
+  { step: "02", title: "ძიება", desc: "ფილტრები — კატეგორია, რეგიონი, ფასი, ვერიფიკაცია." },
+  { step: "03", title: "კონტაქტი", desc: "პირდაპირი ჩატი ფერმერთან. შეთანხმება." },
   { step: "04", title: "მიწოდება", desc: "ხელშეკრულება, მიწოდება, ხარისხის კონტროლი." },
 ];
 
 const FEATURES = [
-  { icon: ShieldCheck, title: "ვერიფიცირებული მომხმარებლები", desc: "ყველა ფერმერი და ბიზნესი გადის პირადობის შემოწმებას. ყალბი პროფილი — ნული." },
-  { icon: FileText, title: "ჭკვიანი ხელშეკრულებები", desc: "AI-ით გენერირებული სამართლებრივი ხელშეკრულებები ქართული კანონმდებლობის საფუძველზე." },
-  { icon: MessageSquare, title: "რეალური დროის ჩატი", desc: "WebSocket-ზე დაფუძნებული ჩატი — ტაიპინგ-ინდიკატორი, კითხვის დასტური, ფაილების გაზიარება." },
-  { icon: BarChart3, title: "ბაზრის ანალიტიკა", desc: "ნახეთ ბაზრის ტენდენციები, ფასები, მოთხოვნა რეგიონების მიხედვით." },
-  { icon: Truck, title: "მიწოდების მართვა", desc: "ადგილობრივი, რეგიონული ან ეროვნული მიწოდება — თქვენი არჩევანია." },
-  { icon: Award, title: "შეფასებისა და რეიტინგის სისტემა", desc: "გამჭვირვალე შეფასებები ყოველი გარიგების შემდეგ. რეპუტაცია — ყველაზე ღირებული." },
+  { icon: ShieldCheck, title: "ვერიფიკაცია", desc: "ყველა ფერმერი და ბიზნესი გადის პირადობის შემოწმებას. ყალბი პროფილი — ნული." },
+  { icon: FileText, title: "AI ხელშეკრულებები", desc: "სამართლებრივად სწორი ხელშეკრულებები ქართული კანონმდებლობის საფუძველზე — წამებში." },
+  { icon: MessageSquare, title: "რეალური დროის ჩატი", desc: "WebSocket ჩატი — ტაიპინგ-ინდიკატორი, კითხვის დასტური, ფაილების გაზიარება." },
+  { icon: BarChart3, title: "ბაზრის ანალიტიკა", desc: "ფასების ტენდენციები, მოთხოვნა, სეზონური ვარიაციები — გრაფიკულად." },
+  { icon: Truck, title: "მიწოდების მართვა", desc: "ადგილობრივი, რეგიონული ან ეროვნული მიწოდება — ყველა ტარიფი ერთ ადგილას." },
+  { icon: Award, title: "შეფასებები", desc: "გამჭვირვალე ორმხრივი შეფასება ყოველი გარიგების შემდეგ. რეპუტაცია — ყველაზე ღირებული." },
 ];
 
 const TESTIMONIALS = [
   {
     name: "გიორგი მაისაშვილი",
     role: "ფერმერი, კახეთი",
+    initials: "გმ",
+    color: "bg-emerald-100 text-emerald-700",
     text: "AgroLink-მა სრულად შეცვალა ჩემი ბიზნესი. ახლა პირდაპირ ვყიდი თბილისის რესტორნებში — შუამავლის გარეშე. შემოსავალი 40%-ით გაიზარდა.",
     rating: 5,
   },
   {
     name: "ნინო კვარაცხელია",
-    role: "რესტორნის ხელმძღვანელი, ბათუმი",
-    text: "ახლა ვიცით ვისგან ვყიდულობთ. ყველა ჩვენი ფერმერი ვერიფიცირებულია, ხარისხი სტაბილურია. ხელშეკრულებები ავტომატურად გენერირდება.",
+    role: "რესტ. ხელმძღვ., ბათუმი",
+    initials: "ნკ",
+    color: "bg-blue-100 text-blue-700",
+    text: "ახლა ვიცით ვისგან ვყიდულობთ. ყველა ჩვენი ფერმერი ვერიფიცირებულია, ხარისხი სტაბილურია. ხელშეკრულებები ავტომ. გენერირდება.",
     rating: 5,
   },
   {
     name: "დავით ჩიქოვანი",
     role: "ფერმერი, იმერეთი",
+    initials: "დჩ",
+    color: "bg-amber-100 text-amber-700",
     text: "პლატფორმა მარტივი და ლამაზია. ჩატი მოსახერხებელია, ხელშეკრულება ყოველთვის მომზადებულია. ვურჩევ ყველა ფერმერს.",
     rating: 5,
   },
@@ -72,11 +81,11 @@ const PRICING = [
     name: "ფერმერი",
     price: "9.99₾",
     period: "/თვეში",
-    desc: "მომწოდებლებისთვის — ფერმა, განცხადებები, ანალიტიკა",
+    desc: "მომწოდებლებისთვის",
     features: [
       "განუსაზღვრელი განცხადებები",
       "ჩატი მყიდველებთან",
-      "ხელშეკრულების გენერაცია",
+      "AI ხელშეკრულებები",
       "ფერმის ანალიტიკა",
       "ვერიფიკაცია + ბეჯი",
     ],
@@ -86,12 +95,12 @@ const PRICING = [
     name: "ბიზნესი",
     price: "29.99₾",
     period: "/თვეში",
-    desc: "HoReCa-სთვის — ძიება, შეკვეთა, მიწოდება",
+    desc: "HoReCa-სთვის",
     features: [
       "ფერმერების ბაზა",
       "სრული ძიება + ფილტრები",
       "ჩატი მომწოდებლებთან",
-      "ხელშეკრულების მართვა",
+      "ხელშ. მართვა + AI",
       "ბაზრის ანალიტიკა",
       "პრიორიტეტული მხარდაჭერა",
     ],
@@ -115,7 +124,7 @@ export default function Landing() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary border-t-transparent" />
+        <div className="animate-spin rounded-full h-10 w-10 border-[3px] border-primary border-t-transparent" />
       </div>
     );
   }
@@ -123,23 +132,27 @@ export default function Landing() {
   if (isAuthenticated && userProfile?.role) return null;
 
   return (
-    <PageTransition className="min-h-screen bg-background selection:bg-primary/20">
-      {/* Navigation */}
-      <nav className="fixed top-0 w-full z-50 bg-background/85 backdrop-blur-lg border-b border-border/50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between py-3">
-          <div className="flex items-center gap-3">
-            <img src={`${import.meta.env.BASE_URL}images/logo.png`} alt="AgroLink" className="w-9 h-9" />
-            <span className="text-xl font-bold text-primary tracking-tight">AgroLink</span>
+    <PageTransition className="min-h-screen bg-background">
+
+      {/* ── Navigation ───────────────────────────────────────────── */}
+      <nav className="fixed top-0 w-full z-50 bg-background/90 backdrop-blur-xl border-b border-border/50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <img src={`${import.meta.env.BASE_URL}images/logo.png`} alt="AgroLink" className="w-8 h-8" />
+            <div>
+              <span className="text-base font-bold text-primary tracking-tight block leading-none">AgroLink</span>
+              <span className="text-[10px] text-muted-foreground font-medium leading-none">Georgia</span>
+            </div>
           </div>
-          <div className="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
+          <div className="hidden md:flex items-center gap-7 text-sm font-medium text-muted-foreground">
             <a href="#how-it-works" className="hover:text-foreground transition-colors">როგორ მუშაობს</a>
             <a href="#features" className="hover:text-foreground transition-colors">შესაძლებლობები</a>
             <a href="#pricing" className="hover:text-foreground transition-colors">ფასები</a>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-full hover:bg-muted transition-colors text-muted-foreground"
+              className="p-2 rounded-xl hover:bg-muted transition-colors text-muted-foreground"
               aria-label="თემის შეცვლა"
             >
               {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -148,62 +161,73 @@ export default function Landing() {
               <Button onClick={() => setLocation("/role-select")} size="sm">გაგრძელება</Button>
             ) : (
               <Button onClick={() => login()} size="sm">
-                შესვლა / რეგისტრაცია
+                შესვლა / რეგ.
               </Button>
             )}
           </div>
         </div>
       </nav>
 
-      {/* ── Hero ───────────────────────────────────────────────────── */}
-      <div className="relative pt-28 pb-20 lg:pt-40 lg:pb-32 overflow-hidden min-h-[92vh] flex items-center">
+      {/* ── Hero ──────────────────────────────────────────────────── */}
+      <div className="relative pt-24 pb-24 lg:pt-36 lg:pb-32 overflow-hidden min-h-screen flex items-center">
         <div className="absolute inset-0 z-0">
           <img
             src={`${import.meta.env.BASE_URL}images/hero-bg.png`}
             alt="Georgian Agriculture"
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-background/97 via-background/80 to-background/30 backdrop-blur-[1px]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-background/96 via-background/75 to-background/20" />
         </div>
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
           <motion.div
-            initial={{ opacity: 0, y: 24 }}
+            initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: "easeOut" }}
-            className="max-w-2xl"
+            transition={{ duration: 0.6, ease: "easeOut" }}
+            className="max-w-xl"
           >
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary font-semibold text-sm mb-6 border border-primary/20">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+            {/* Status pill */}
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold mb-8">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="animate-ping absolute h-full w-full rounded-full bg-primary opacity-75" />
+                <span className="relative flex rounded-full h-1.5 w-1.5 bg-primary" />
               </span>
               საქართველოს პირველი B2B აგრო-პლატფორმა
             </div>
-            <h1 className="text-5xl lg:text-7xl font-bold text-foreground leading-tight mb-6">
+
+            <h1 className="text-5xl lg:text-6xl font-bold text-foreground leading-[1.08] mb-5">
               დააკავშირე{" "}
               <span className="text-primary">ფერმა</span>
               <br />
               პირდაპირ{" "}
               <span className="text-primary">ბიზნესთან</span>
             </h1>
-            <p className="text-xl text-muted-foreground mb-10 leading-relaxed max-w-xl">
-              გაყიდე შენი მოსავალი პირდაპირ რესტორნებზე ან იპოვე
-              უმაღლესი ხარისხის ადგილობრივი პროდუქტი შენი ბიზნესისთვის.
-              შუამავლების გარეშე.
+
+            <p className="text-lg text-muted-foreground mb-3 leading-relaxed">
+              გაყიდე მოსავალი პირდაპირ რესტორნებზე ან იპოვე
+              ხარისხიანი ადგილობრივი პროდუქტი — შუამავლების გარეშე.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4">
+            {/* Trust indicators */}
+            <div className="flex items-center gap-3 mb-9 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5 text-primary" /> ვერიფ. მომხმ.</span>
+              <span className="text-border">·</span>
+              <span className="flex items-center gap-1"><FileText className="w-3.5 h-3.5 text-primary" /> AI ხელშეკ.</span>
+              <span className="text-border">·</span>
+              <span className="flex items-center gap-1"><Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" /> 98% კმაყ.</span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3">
               {isAuthenticated ? (
-                <Button size="lg" onClick={() => setLocation("/role-select")} className="text-base">
-                  პროფილის შექმნა <ArrowRight className="ml-2 w-5 h-5" />
+                <Button size="lg" onClick={() => setLocation("/role-select")}>
+                  პროფილის შექმნა <ArrowRight className="ml-1 w-4 h-4" />
                 </Button>
               ) : (
                 <>
-                  <Button size="lg" onClick={() => login()} className="text-base">
-                    დაიწყეთ ახლავე <ArrowRight className="ml-2 w-5 h-5" />
+                  <Button size="lg" onClick={() => login()}>
+                    დაიწყეთ უფასოდ <ArrowRight className="ml-1 w-4 h-4" />
                   </Button>
-                  <Button size="lg" variant="outline" onClick={() => login()} className="text-base">
+                  <Button size="lg" variant="outline" onClick={() => login()}>
                     შესვლა
                   </Button>
                 </>
@@ -214,83 +238,107 @@ export default function Landing() {
 
         <a
           href="#stats"
-          className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 animate-bounce text-muted-foreground/60"
+          className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 animate-bounce text-muted-foreground/50"
         >
-          <ChevronDown className="w-6 h-6" />
+          <ChevronDown className="w-5 h-5" />
         </a>
       </div>
 
-      {/* ── Stats ───────────────────────────────────────────────────── */}
-      <div id="stats" className="py-16 bg-primary text-primary-foreground">
-        <div className="max-w-5xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+      {/* ── Stats ─────────────────────────────────────────────────── */}
+      <div id="stats" className="py-14 bg-primary">
+        <div className="max-w-4xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
           {STATS.map((s, i) => (
             <motion.div key={s.label} custom={i} variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }}>
-              <div className="text-4xl font-bold mb-1">{s.value}</div>
-              <div className="text-primary-foreground/80 text-sm font-medium">{s.label}</div>
+              <div className="text-3xl font-bold text-primary-foreground mb-0.5">{s.value}</div>
+              <div className="text-primary-foreground/65 text-xs font-medium uppercase tracking-wide">{s.label}</div>
             </motion.div>
           ))}
         </div>
       </div>
 
-      {/* ── Value Proposition ───────────────────────────────────────── */}
+      {/* ── Value Proposition ──────────────────────────────────────── */}
       <div className="py-24 bg-card">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-bold mb-4">ვინ ისარგებლებს AgroLink-ით?</h2>
-            <p className="text-muted-foreground max-w-xl mx-auto">პლატფორმა შეიქმნა ორი ძირითადი მომხმარებლისთვის — ფერმერი და ბიზნეს-მყიდველი</p>
+          <div className="text-center mb-14">
+            <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-3">ვინ ისარგებლებს</p>
+            <h2 className="text-3xl md:text-4xl font-bold mb-4">ორი მხარე. ერთი პლატფორმა.</h2>
+            <p className="text-muted-foreground max-w-lg mx-auto text-sm leading-relaxed">
+              ფერმერები და ბიზნეს-მყიდველები — ორივეს მოთხოვნა სრულდება AgroLink-ის ერთ სივრცეში
+            </p>
           </div>
-          <div className="grid md:grid-cols-3 gap-10">
+          <div className="grid md:grid-cols-3 gap-8">
             {[
               {
                 icon: Sprout, title: "ფერმერებისთვის",
-                desc: "განათავსეთ თქვენი პროდუქცია, დაუკავშირდით პირდაპირ მყიდველებს შუამავლების გარეშე და გაზარდეთ შემოსავალი. სრული ანალიტიკა თქვენი ფერმის შესახებ.",
+                badge: "პროდუქტი", badgeColor: "success" as const,
+                desc: "განათავსეთ პროდუქცია, დაუკავშირდით მყიდველებს პირდაპირ, გაზარდეთ შემოსავალი. სრული ანალიტიკა ფერმის შესახებ.",
               },
               {
                 icon: Store, title: "რესტორნებისთვის",
-                desc: "იპოვეთ საიმედო, ვერიფიცირებული მომწოდებლები. ადგილობრივი, ახალი პროდუქტი — პირდაპირ ფერმიდან. გარანტირებული ხარისხი, გამჭვირვალე ფასები.",
+                badge: "მყიდველი", badgeColor: "neutral" as const,
+                desc: "ვერიფიცირებული მომწოდებლები. ახალი პროდუქტი — პირდაპირ ფერმიდან. გარანტირებული ხარისხი.",
               },
               {
                 icon: ShieldCheck, title: "უსაფრთხოება",
-                desc: "ყველა მომხმარებელი გადის ვერიფიკაციას. AI-ხელშეკრულებები ქართული კანონმდებლობით. გამჭვირვალე შეფასებები. თქვენი ინტერესი — ჩვენი პრიორიტეტი.",
+                badge: "სანდო", badgeColor: "warning" as const,
+                desc: "ყველა მომხ. გადის ვერიფიკაციას. AI ხელშეკ. ქართული კანონმდ-ბით. გამჭვ. შეფასებები.",
               },
             ].map((item, i) => (
-              <motion.div key={item.title} custom={i} variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }} className="flex flex-col gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary">
-                  <item.icon className="w-7 h-7" />
+              <motion.div
+                key={item.title}
+                custom={i}
+                variants={fadeUp}
+                initial="hidden"
+                whileInView="show"
+                viewport={{ once: true }}
+                className="flex flex-col gap-4 p-7 bg-background rounded-2xl border border-border/60 hover:border-primary/25 transition-all"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-12 h-12 rounded-xl bg-primary/8 flex items-center justify-center text-primary">
+                    <item.icon className="w-6 h-6" />
+                  </div>
+                  <Badge variant={item.badgeColor}>{item.badge}</Badge>
                 </div>
-                <h3 className="text-xl font-bold">{item.title}</h3>
-                <p className="text-muted-foreground leading-relaxed text-sm">{item.desc}</p>
+                <h3 className="text-lg font-bold">{item.title}</h3>
+                <p className="text-muted-foreground text-sm leading-relaxed">{item.desc}</p>
               </motion.div>
             ))}
           </div>
         </div>
       </div>
 
-      {/* ── How It Works ────────────────────────────────────────────── */}
+      {/* ── How It Works ───────────────────────────────────────────── */}
       <div id="how-it-works" className="py-24 bg-background">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold mb-4">როგორ მუშაობს?</h2>
-            <p className="text-muted-foreground max-w-xl mx-auto mb-8">
-              აირჩიეთ ვინ ხართ — გაჩვენებთ თქვენს გზას
-            </p>
+            <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-3">მარტივი პროცესი</p>
+            <h2 className="text-3xl md:text-4xl font-bold mb-4">როგორ მუშაობს?</h2>
+            <p className="text-muted-foreground text-sm mb-8">აირჩიეთ ვინ ხართ</p>
             <div className="inline-flex bg-muted rounded-xl p-1 gap-1">
               <button
                 onClick={() => setActivePov("farmer")}
-                className={`px-6 py-2 rounded-lg text-sm font-semibold transition-all ${activePov === "farmer" ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${
+                  activePov === "farmer"
+                    ? "bg-card shadow-sm text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
               >
                 ფერმერი
               </button>
               <button
                 onClick={() => setActivePov("business")}
-                className={`px-6 py-2 rounded-lg text-sm font-semibold transition-all ${activePov === "business" ? "bg-background shadow text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${
+                  activePov === "business"
+                    ? "bg-card shadow-sm text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
               >
                 ბიზნესი
               </button>
             </div>
           </div>
 
-          <div className="grid md:grid-cols-4 gap-6">
+          <div className="grid md:grid-cols-4 gap-5">
             {(activePov === "farmer" ? HOW_FARMER : HOW_BUSINESS).map((step, i) => (
               <motion.div
                 key={step.step}
@@ -304,9 +352,9 @@ export default function Landing() {
                 {i < 3 && (
                   <div className="hidden md:block absolute top-6 left-full w-full h-px bg-border z-0" />
                 )}
-                <div className="relative z-10 flex flex-col gap-4 p-6 bg-card rounded-2xl border border-border hover:border-primary/30 transition-colors">
-                  <span className="text-4xl font-black text-primary/20">{step.step}</span>
-                  <h4 className="font-bold text-lg">{step.title}</h4>
+                <div className="relative z-10 flex flex-col gap-3 p-6 bg-card rounded-2xl border border-border hover:border-primary/25 transition-colors">
+                  <span className="text-3xl font-black text-primary/15 leading-none">{step.step}</span>
+                  <h4 className="font-bold">{step.title}</h4>
                   <p className="text-muted-foreground text-sm leading-relaxed">{step.desc}</p>
                 </div>
               </motion.div>
@@ -315,14 +363,15 @@ export default function Landing() {
         </div>
       </div>
 
-      {/* ── Features ────────────────────────────────────────────────── */}
+      {/* ── Features ───────────────────────────────────────────────── */}
       <div id="features" className="py-24 bg-card">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-bold mb-4">პლატფორმის შესაძლებლობები</h2>
-            <p className="text-muted-foreground max-w-xl mx-auto">ყველაფერი, რაც გჭირდება B2B სოფლის მეურნეობის ბიზნესისთვის — ერთ ადგილას</p>
+          <div className="text-center mb-14">
+            <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-3">შესაძლებლობები</p>
+            <h2 className="text-3xl md:text-4xl font-bold mb-4">ყველაფერი ერთ ადგილას</h2>
+            <p className="text-muted-foreground max-w-lg mx-auto text-sm">B2B სოფლის მეურნეობის ბიზნესისთვის საჭირო ყველა ინსტრუმენტი</p>
           </div>
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className="grid md:grid-cols-3 gap-5">
             {FEATURES.map((f, i) => (
               <motion.div
                 key={f.title}
@@ -331,12 +380,12 @@ export default function Landing() {
                 initial="hidden"
                 whileInView="show"
                 viewport={{ once: true }}
-                className="p-6 bg-background rounded-2xl border border-border hover:border-primary/30 transition-all hover:shadow-md group"
+                className="p-6 bg-background rounded-2xl border border-border hover:border-primary/25 transition-all hover:shadow-sm group"
               >
-                <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary mb-4 group-hover:scale-110 transition-transform">
+                <div className="w-10 h-10 rounded-xl bg-primary/8 flex items-center justify-center text-primary mb-4 group-hover:bg-primary/12 transition-colors">
                   <f.icon className="w-5 h-5" />
                 </div>
-                <h4 className="font-bold mb-2">{f.title}</h4>
+                <h4 className="font-bold mb-2 text-[15px]">{f.title}</h4>
                 <p className="text-muted-foreground text-sm leading-relaxed">{f.desc}</p>
               </motion.div>
             ))}
@@ -344,13 +393,14 @@ export default function Landing() {
         </div>
       </div>
 
-      {/* ── Testimonials ────────────────────────────────────────────── */}
+      {/* ── Testimonials ───────────────────────────────────────────── */}
       <div className="py-24 bg-background">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-14">
-            <h2 className="text-4xl font-bold mb-4">მომხმარებლები ამბობენ</h2>
+          <div className="text-center mb-12">
+            <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-3">მომხმარებლები</p>
+            <h2 className="text-3xl md:text-4xl font-bold">ვინც უკვე სარგებლობს</h2>
           </div>
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className="grid md:grid-cols-3 gap-5">
             {TESTIMONIALS.map((t, i) => (
               <motion.div
                 key={t.name}
@@ -359,17 +409,22 @@ export default function Landing() {
                 initial="hidden"
                 whileInView="show"
                 viewport={{ once: true }}
-                className="p-6 bg-card rounded-2xl border border-border"
+                className="p-6 bg-card rounded-2xl border border-border flex flex-col gap-4"
               >
-                <div className="flex gap-0.5 mb-4">
+                <div className="flex gap-0.5">
                   {Array.from({ length: t.rating }).map((_, j) => (
-                    <Star key={j} className="w-4 h-4 fill-amber-400 text-amber-400" />
+                    <Star key={j} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                   ))}
                 </div>
-                <p className="text-muted-foreground text-sm leading-relaxed mb-5 italic">"{t.text}"</p>
-                <div>
-                  <div className="font-semibold text-sm">{t.name}</div>
-                  <div className="text-xs text-muted-foreground">{t.role}</div>
+                <p className="text-muted-foreground text-sm leading-relaxed flex-1">"{t.text}"</p>
+                <div className="flex items-center gap-3 pt-1 border-t border-border/50">
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0 ${t.color}`}>
+                    {t.initials}
+                  </div>
+                  <div>
+                    <div className="font-semibold text-sm leading-tight">{t.name}</div>
+                    <div className="text-xs text-muted-foreground leading-tight">{t.role}</div>
+                  </div>
                 </div>
               </motion.div>
             ))}
@@ -379,12 +434,13 @@ export default function Landing() {
 
       {/* ── Pricing ─────────────────────────────────────────────────── */}
       <div id="pricing" className="py-24 bg-card">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-14">
-            <h2 className="text-4xl font-bold mb-4">მარტივი ფასები</h2>
-            <p className="text-muted-foreground">გამჭვირვალე და პროგნოზირებადი — თვიური გამოწერა, გაუქმება ნებისმიერ დროს</p>
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-12">
+            <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-3">ფასები</p>
+            <h2 className="text-3xl md:text-4xl font-bold mb-3">მარტივი, გამჭვირვალე</h2>
+            <p className="text-muted-foreground text-sm">თვიური გამოწერა · გაუქმება ნებისმიერ დროს</p>
           </div>
-          <div className="grid md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+          <div className="grid md:grid-cols-2 gap-6 max-w-2xl mx-auto">
             {PRICING.map((plan, i) => (
               <motion.div
                 key={plan.name}
@@ -393,30 +449,36 @@ export default function Landing() {
                 initial="hidden"
                 whileInView="show"
                 viewport={{ once: true }}
-                className={`p-8 rounded-2xl border-2 flex flex-col ${plan.highlight ? "border-primary bg-primary text-primary-foreground shadow-xl shadow-primary/20" : "border-border bg-background"}`}
+                className={`p-8 rounded-2xl border-2 flex flex-col gap-6 ${
+                  plan.highlight
+                    ? "border-primary bg-primary text-primary-foreground shadow-xl shadow-primary/20"
+                    : "border-border bg-background"
+                }`}
               >
-                <div className="mb-6">
-                  <div className={`text-sm font-semibold mb-1 ${plan.highlight ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{plan.name}</div>
-                  <div className="flex items-end gap-1">
-                    <span className="text-4xl font-black">{plan.price}</span>
-                    <span className={`text-sm mb-1 ${plan.highlight ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{plan.period}</span>
+                <div>
+                  <div className={`text-xs font-semibold uppercase tracking-widest mb-3 ${plan.highlight ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
+                    {plan.name}
                   </div>
-                  <p className={`text-sm mt-2 ${plan.highlight ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{plan.desc}</p>
+                  <div className="flex items-end gap-1 mb-1">
+                    <span className="text-4xl font-black">{plan.price}</span>
+                    <span className={`text-sm mb-1 ${plan.highlight ? "text-primary-foreground/60" : "text-muted-foreground"}`}>{plan.period}</span>
+                  </div>
+                  <p className={`text-sm ${plan.highlight ? "text-primary-foreground/70" : "text-muted-foreground"}`}>{plan.desc}</p>
                 </div>
-                <ul className="space-y-3 flex-1 mb-8">
-                  {plan.features.map(f => (
+                <ul className="space-y-2.5 flex-1">
+                  {plan.features.map((f) => (
                     <li key={f} className="flex items-center gap-2 text-sm">
-                      <CheckCircle2 className={`w-4 h-4 shrink-0 ${plan.highlight ? "text-primary-foreground" : "text-primary"}`} />
+                      <CheckCircle2 className={`w-4 h-4 shrink-0 ${plan.highlight ? "text-primary-foreground/80" : "text-primary"}`} />
                       {f}
                     </li>
                   ))}
                 </ul>
                 <Button
                   onClick={() => login()}
-                  variant={plan.highlight ? "outline" : "default"}
-                  className={plan.highlight ? "border-primary-foreground/40 text-primary-foreground hover:bg-primary-foreground/10" : ""}
+                  variant={plan.highlight ? "secondary" : "primary"}
+                  className="w-full"
                 >
-                  დაიწყეთ <ArrowRight className="ml-2 w-4 h-4" />
+                  დაწყება
                 </Button>
               </motion.div>
             ))}
@@ -424,71 +486,49 @@ export default function Landing() {
         </div>
       </div>
 
-      {/* ── Regions ─────────────────────────────────────────────────── */}
-      <div className="py-20 bg-background">
-        <div className="max-w-5xl mx-auto px-4 text-center">
-          <div className="flex items-center justify-center gap-2 mb-4 text-primary">
-            <MapPin className="w-5 h-5" />
-            <span className="font-semibold text-sm">გაშუქება</span>
-          </div>
-          <h2 className="text-3xl font-bold mb-3">ყველა რეგიონი</h2>
-          <p className="text-muted-foreground mb-10">AgroLink ფარავს საქართველოს ყველა რეგიონს</p>
-          <div className="flex flex-wrap gap-3 justify-center">
-            {["თბილისი","კახეთი","ქართლი","შიდა ქართლი","ქვემო ქართლი","იმერეთი","სამეგრელო","გურია","აჭარა","სამცხე-ჯავახეთი","მცხეთა-მთიანეთი","რაჭა-ლეჩხუმი"].map(r => (
-              <span key={r} className="px-4 py-2 bg-card border border-border rounded-full text-sm font-medium hover:border-primary hover:text-primary transition-colors cursor-default">
-                {r}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-
       {/* ── CTA ─────────────────────────────────────────────────────── */}
-      <div className="py-24 bg-primary text-primary-foreground text-center">
-        <div className="max-w-3xl mx-auto px-4">
-          <motion.div initial={{ opacity: 0, scale: 0.96 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ duration: 0.5 }}>
-            <div className="flex justify-center mb-6">
-              <Users className="w-12 h-12 opacity-80" />
-            </div>
-            <h2 className="text-4xl font-bold mb-4">შეუერთდით AgroLink-ს დღეს</h2>
-            <p className="text-primary-foreground/80 text-lg mb-10 max-w-xl mx-auto">
-              ასობით ფერმერი და ბიზნესი უკვე ვაჭრობს პირდაპირ. დროა გახდეთ ნაწილი.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button
-                size="lg"
-                onClick={() => login()}
-                variant="outline"
-                className="border-primary-foreground/40 text-primary-foreground hover:bg-primary-foreground/10 text-base"
-              >
-                ფერმერად რეგისტრაცია <ArrowRight className="ml-2 w-5 h-5" />
-              </Button>
-              <Button
-                size="lg"
-                onClick={() => login()}
-                variant="outline"
-                className="border-primary-foreground/40 text-primary-foreground hover:bg-primary-foreground/10 text-base"
-              >
-                ბიზნეს-პარტნიორი <ArrowRight className="ml-2 w-5 h-5" />
-              </Button>
-            </div>
-          </motion.div>
-        </div>
+      <div className="py-20 bg-primary">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5 }}
+          className="max-w-3xl mx-auto px-4 text-center"
+        >
+          <h2 className="text-3xl md:text-4xl font-bold text-primary-foreground mb-4">
+            მზად ხართ დასაწყებად?
+          </h2>
+          <p className="text-primary-foreground/70 mb-8 text-base">
+            შეუერთდით 500+ ფერმერს და 120+ ბიზნეს-პარტნიორს
+          </p>
+          <Button
+            size="lg"
+            variant="secondary"
+            onClick={() => login()}
+            className="font-bold"
+          >
+            უფასოდ დარეგისტრირდი <ArrowRight className="ml-1.5 w-4 h-4" />
+          </Button>
+        </motion.div>
       </div>
 
       {/* ── Footer ──────────────────────────────────────────────────── */}
-      <footer className="py-10 bg-card border-t border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <img src={`${import.meta.env.BASE_URL}images/logo.png`} alt="AgroLink" className="w-7 h-7" />
-            <span className="font-bold text-primary">AgroLink Georgia</span>
+      <footer className="py-10 bg-background border-t border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <img src={`${import.meta.env.BASE_URL}images/logo.png`} className="w-7 h-7" alt="AgroLink" />
+              <span className="font-bold text-primary text-sm">AgroLink Georgia</span>
+            </div>
+            <p className="text-xs text-muted-foreground text-center">
+              © 2025 AgroLink Georgia · საქართველოს სოფლის მეურნეობის B2B პლატფორმა
+            </p>
+            <div className="flex gap-5 text-xs text-muted-foreground">
+              <a href="#" className="hover:text-foreground transition-colors">კონფ. პოლ.</a>
+              <a href="#" className="hover:text-foreground transition-colors">პირობები</a>
+              <a href="#" className="hover:text-foreground transition-colors">კონტაქტი</a>
+            </div>
           </div>
-          <div className="flex gap-6 text-sm text-muted-foreground">
-            <a href="#" className="hover:text-foreground transition-colors">კონფიდენციალობა</a>
-            <a href="#" className="hover:text-foreground transition-colors">პირობები</a>
-            <a href="#" className="hover:text-foreground transition-colors">კონტაქტი</a>
-          </div>
-          <p className="text-xs text-muted-foreground">2025 AgroLink Georgia. ყველა უფლება დაცულია.</p>
         </div>
       </footer>
     </PageTransition>

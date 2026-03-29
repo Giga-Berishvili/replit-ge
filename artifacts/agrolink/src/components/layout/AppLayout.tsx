@@ -14,6 +14,29 @@ interface AppLayoutProps {
   children: React.ReactNode;
 }
 
+function UserAvatar({ name, size = "sm" }: { name?: string | null; size?: "sm" | "md" }) {
+  const initials = (name || "?")
+    .trim()
+    .split(" ")
+    .slice(0, 2)
+    .map(w => w[0]?.toUpperCase() ?? "")
+    .join("");
+  const cls = size === "md"
+    ? "w-9 h-9 text-sm"
+    : "w-7 h-7 text-xs";
+  return (
+    <div className={cn("rounded-xl bg-primary/15 text-primary font-bold flex items-center justify-center shrink-0 border border-primary/20", cls)}>
+      {initials || "?"}
+    </div>
+  );
+}
+
+const ROLE_LABEL: Record<string, string> = {
+  farmer: "ფერმერი",
+  restaurant: "ბიზნესი",
+  admin: "ადმინი",
+};
+
 export function AppLayout({ children }: AppLayoutProps) {
   const [location] = useLocation();
   const { logout, user } = useAuth();
@@ -21,11 +44,14 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { theme, toggleTheme } = useTheme();
 
   const isAdmin = currentUser?.role === "admin";
+  const displayName = currentUser?.firstName
+    ? `${currentUser.firstName}${currentUser.lastName ? " " + currentUser.lastName : ""}`
+    : user?.name || user?.login || "მომხმარებელი";
 
   const baseNavItems = [
     { href: "/dashboard", icon: LayoutDashboard, label: "მთავარი" },
     { href: "/listings", icon: Search, label: "ძიება" },
-    { href: "/messages", icon: MessageSquare, label: "ჩატები" },
+    { href: "/messages", icon: MessageSquare, label: "შეტყობინებები" },
     { href: "/contracts", icon: FileText, label: "კონტრაქტები" },
     { href: "/saved", icon: Heart, label: "შენახული" },
     { href: "/analytics", icon: BarChart3, label: "ანალიტიკა" },
@@ -33,17 +59,12 @@ export function AppLayout({ children }: AppLayoutProps) {
   ];
 
   const farmerItems = currentUser?.role === "farmer"
-    ? [{ href: "/my-listings", icon: Package, label: "განცხადებები" }]
+    ? [{ href: "/my-listings", icon: Package, label: "ჩემი განცხ." }]
     : [];
 
   const adminItems = isAdmin
-    ? [{ href: "/admin", icon: ShieldAlert, label: "ადმინი" }]
+    ? [{ href: "/admin", icon: ShieldAlert, label: "ადმინ" }]
     : [];
-
-  const bottomItems = [
-    { href: "/support", icon: LifeBuoy, label: "მხარდაჭერა" },
-    { href: "/settings", icon: Settings, label: "პარამეტრები" },
-  ];
 
   const navItems = [
     baseNavItems[0],
@@ -57,85 +78,131 @@ export function AppLayout({ children }: AppLayoutProps) {
     ...adminItems,
   ];
 
+  const bottomNavItems = [
+    { href: "/support", icon: LifeBuoy, label: "მხარდაჭერა" },
+    { href: "/settings", icon: Settings, label: "პარამეტრები" },
+  ];
+
+  const isActive = (href: string) =>
+    href === "/dashboard"
+      ? location === href
+      : location === href || location.startsWith(href + "/") || location.startsWith(href + "?");
+
   return (
     <div className="min-h-screen bg-background flex flex-col md:flex-row">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-68 flex-col fixed inset-y-0 left-0 bg-card border-r border-border shadow-sm z-50">
-        <div className="p-5 flex items-center gap-3">
-          <img src={`${import.meta.env.BASE_URL}images/logo.png`} className="w-9 h-9 object-contain" alt="AgroLink" />
-          <span className="text-xl font-bold tracking-tight text-primary">AgroLink</span>
+
+      {/* ── Desktop Sidebar ──────────────────────────────────────── */}
+      <aside className="hidden md:flex w-64 flex-col fixed inset-y-0 left-0 bg-card border-r border-border z-50">
+
+        {/* Brand */}
+        <div className="px-5 py-5 flex items-center gap-2.5 border-b border-border/60">
+          <img
+            src={`${import.meta.env.BASE_URL}images/logo.png`}
+            className="w-8 h-8 object-contain"
+            alt="AgroLink"
+          />
+          <div>
+            <span className="text-base font-bold tracking-tight text-primary leading-none block">AgroLink</span>
+            <span className="text-[10px] text-muted-foreground font-medium">Georgia</span>
+          </div>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        {/* Nav */}
+        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
           {navItems.map((item) => {
-            const isActive = location === item.href || (item.href !== "/dashboard" && location.startsWith(item.href));
+            const active = isActive(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-all duration-150 group text-sm",
-                  isActive
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  "sidebar-nav-item group",
+                  active ? "sidebar-nav-item-active" : "sidebar-nav-item-inactive"
                 )}
               >
-                <item.icon className={cn("w-4 h-4 shrink-0 transition-transform group-hover:scale-110", isActive && "text-primary")} />
-                {item.label}
+                <item.icon className={cn(
+                  "w-[18px] h-[18px] shrink-0 transition-none",
+                  active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+                )} />
+                <span>{item.label}</span>
               </Link>
             );
           })}
+
+          {/* Divider before bottom items */}
+          <div className="pt-3 mt-1 border-t border-border/60">
+            {bottomNavItems.map((item) => {
+              const active = isActive(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "sidebar-nav-item group",
+                    active ? "sidebar-nav-item-active" : "sidebar-nav-item-inactive"
+                  )}
+                >
+                  <item.icon className={cn(
+                    "w-[18px] h-[18px] shrink-0",
+                    active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+                  )} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
         </nav>
 
-        <div className="px-3 py-2 border-t border-border/50 space-y-1">
-          {bottomItems.map((item) => {
-            const isActive = location.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition-all duration-150 group text-xs",
-                  isActive
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                )}
-              >
-                <item.icon className={cn("w-4 h-4 shrink-0 transition-transform group-hover:scale-110", isActive && "text-primary")} />
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
+        {/* User section */}
+        <div className="border-t border-border/60 p-3 space-y-1">
+          {/* User card */}
+          <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl">
+            <UserAvatar name={displayName} size="md" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-foreground truncate leading-tight">{displayName}</p>
+              {currentUser?.role && (
+                <p className="text-xs text-muted-foreground leading-tight mt-0.5">
+                  {ROLE_LABEL[currentUser.role] ?? currentUser.role}
+                </p>
+              )}
+            </div>
+          </div>
 
-        <div className="p-3 border-t border-border flex items-center gap-2">
-          <button
-            onClick={() => logout()}
-            className="flex items-center flex-1 gap-2 px-3 py-2.5 rounded-xl font-medium text-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors group"
-          >
-            <LogOut className="w-4 h-4 shrink-0 group-hover:-translate-x-0.5 transition-transform" />
-            გამოსვლა
-          </button>
-          <button
-            onClick={toggleTheme}
-            className="p-2.5 rounded-xl hover:bg-muted transition-colors text-muted-foreground"
-            aria-label="თემა"
-          >
-            {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-          <NotificationsPanel />
+          {/* Actions row */}
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => logout()}
+              className="flex items-center flex-1 gap-2 px-3 py-2 rounded-xl text-sm text-muted-foreground hover:bg-destructive/8 hover:text-destructive transition-colors"
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              <span>გამოსვლა</span>
+            </button>
+            <button
+              onClick={toggleTheme}
+              className="p-2 rounded-xl hover:bg-muted transition-colors text-muted-foreground"
+              aria-label="თემა"
+            >
+              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <NotificationsPanel />
+          </div>
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <main className="flex-1 md:pl-68 pb-24 md:pb-0 min-h-screen overflow-x-hidden">
+      {/* ── Main Content ─────────────────────────────────────────── */}
+      <main className="flex-1 md:pl-64 pb-24 md:pb-0 min-h-screen overflow-x-hidden">
+
         {/* Mobile Header */}
-        <header className="md:hidden flex items-center justify-between p-4 bg-card border-b border-border sticky top-0 z-40">
+        <header className="md:hidden flex items-center justify-between px-4 py-3 bg-card border-b border-border sticky top-0 z-40">
           <div className="flex items-center gap-2">
-            <img src={`${import.meta.env.BASE_URL}images/logo.png`} className="w-8 h-8 object-contain" alt="AgroLink" />
-            <span className="text-lg font-bold text-primary">AgroLink</span>
+            <img
+              src={`${import.meta.env.BASE_URL}images/logo.png`}
+              className="w-7 h-7 object-contain"
+              alt="AgroLink"
+            />
+            <span className="text-base font-bold text-primary">AgroLink</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <button
               onClick={toggleTheme}
               className="p-2 rounded-full hover:bg-muted transition-colors text-muted-foreground"
@@ -151,22 +218,25 @@ export function AppLayout({ children }: AppLayoutProps) {
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-lg border-t border-border z-50 pb-safe shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
-        <div className="flex justify-around p-1.5">
+      {/* ── Mobile Bottom Nav ─────────────────────────────────────── */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-lg border-t border-border z-50 pb-safe">
+        <div className="flex justify-around px-1 py-1">
           {navItems.slice(0, 6).map((item) => {
-            const isActive = location === item.href || (item.href !== "/dashboard" && location.startsWith(item.href));
+            const active = isActive(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex flex-col items-center gap-0.5 p-2 rounded-xl min-w-[44px] transition-colors",
-                  isActive ? "text-primary" : "text-muted-foreground"
+                  "flex flex-col items-center gap-0.5 py-1.5 px-2 rounded-xl min-w-[44px] transition-colors",
+                  active ? "text-primary" : "text-muted-foreground"
                 )}
               >
-                <div className={cn("p-1 rounded-lg transition-all", isActive && "bg-primary/10")}>
-                  <item.icon className="w-4 h-4" />
+                <div className={cn(
+                  "p-1.5 rounded-lg transition-all",
+                  active ? "bg-primary/10" : ""
+                )}>
+                  <item.icon className="w-[18px] h-[18px]" />
                 </div>
                 <span className="text-[9px] font-semibold leading-none">{item.label}</span>
               </Link>
