@@ -60,10 +60,15 @@ artifacts-monorepo/
   - **Desktop mode**: Direct file upload from computer using presigned URL storage
   - **QR code / mobile mode**: Generates a 30-min QR code; scanning opens `/verify-mobile/:token` (public route, no auth) where the user can take photos with camera or upload from gallery; desktop polls the session and auto-submits when both photos are ready
 - **Market Prices** — Reference price data
-- **Admin panel** — `/admin` — Demo mode toggle, subscription price editor, user/listing moderation nav
-- **Admin listings moderation** — `/admin/listings` — Full listing management: approve pending listings, set moderation status (active/flagged/under_review/removed), add admin notes
-- **Admin user management** — `/admin/users` — User list with roles, moderation status controls (active/warned/suspended/banned), admin notes
-- **Admin reports** — `/admin/reports` — User reports/complaints queue with resolve/dismiss actions
+- **Admin panel (full suite)** — All admin pages share a unified sidebar (`AdminLayout`) with persistent navigation:
+  - `/admin` — Dashboard with real-time platform stats (users, listings, conversations, verifications, reports), demo mode toggle, subscription price editor
+  - `/admin/users` — User management: search, moderation status (active/warned/suspended/banned), admin notes
+  - `/admin/listings` — Listing moderation: approve/flag/remove, admin notes
+  - `/admin/conversations` — Full chat control: browse all conversations, view messages, block/archive/re-open conversations, soft-delete individual messages
+  - `/admin/verification` — KYC verification queue: approve, reject, send for retry, view ID and selfie photos, review history
+  - `/admin/reports` — User reports/complaints queue with resolve/dismiss actions
+  - `/admin/database` — Live database browser: browse any of 23 whitelisted tables, paginate, search, inline cell editing, row deletion with confirmation
+  - `/admin/settings` — Platform settings (redirects to dashboard panel)
 - **Analytics** — `/analytics` — Charts for category, region, price breakdown + personal stats
 - **Public Profiles** — `/users/:userId` — Public farmer/business profile with listings and reviews
 - **Saved Items** — Bookmark listings

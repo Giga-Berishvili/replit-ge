@@ -31,6 +31,9 @@ import AdminPanel from "@/pages/admin/AdminPanel";
 import AdminUsers from "@/pages/admin/AdminUsers";
 import AdminListings from "@/pages/admin/AdminListings";
 import AdminReports from "@/pages/admin/AdminReports";
+import AdminConversations from "@/pages/admin/AdminConversations";
+import AdminVerification from "@/pages/admin/AdminVerification";
+import AdminDatabase from "@/pages/admin/AdminDatabase";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -75,6 +78,10 @@ function Router() {
       <Route path="/admin/users" component={AdminUsers} />
       <Route path="/admin/listings" component={AdminListings} />
       <Route path="/admin/reports" component={AdminReports} />
+      <Route path="/admin/conversations" component={AdminConversations} />
+      <Route path="/admin/verification" component={AdminVerification} />
+      <Route path="/admin/database" component={AdminDatabase} />
+      <Route path="/admin/settings" component={AdminPanel} />
 
       <Route component={NotFound} />
     </Switch>

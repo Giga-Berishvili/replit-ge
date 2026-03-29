@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { PageTransition, Card, Button } from "@/components/ui/design-system";
-import { useAuthGuard } from "@/hooks/use-auth-guard";
+import { AdminLayout } from "@/components/layout/AdminLayout";
+import { Card, Button } from "@/components/ui/design-system";
 import {
   Users, ShieldCheck, Store, UserX, RefreshCw, ChevronDown, AlertCircle,
 } from "lucide-react";
@@ -81,21 +80,9 @@ export default function AdminUsers() {
   const farmers = users.filter(u => u.role === "farmer");
   const businesses = users.filter(u => u.role === "restaurant");
 
-  if (isLoading) {
-    return (
-      <AppLayout>
-        <div className="animate-pulse space-y-4 max-w-4xl mx-auto">
-          <div className="h-8 bg-muted rounded-xl w-48" />
-          <div className="h-64 bg-muted rounded-2xl" />
-        </div>
-      </AppLayout>
-    );
-  }
-
   return (
-    <AppLayout>
-      <PageTransition>
-        <div className="max-w-5xl mx-auto space-y-6">
+    <AdminLayout title="მომხმარებლების მართვა">
+      <div className="max-w-5xl space-y-6">
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold flex items-center gap-2">
@@ -229,8 +216,7 @@ export default function AdminUsers() {
               })}
             </Card>
           )}
-        </div>
-      </PageTransition>
-    </AppLayout>
+      </div>
+    </AdminLayout>
   );
 }
