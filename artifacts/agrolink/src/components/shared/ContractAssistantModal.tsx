@@ -350,7 +350,7 @@ export default function ContractAssistantModal({
   const isPending = isRevision ? reviseContract.isPending : createContract.isPending;
 
   const STEPS: Step[] = ["product", "payment_delivery", "legal", "generating", "preview"];
-  const STEP_LABELS = ["პროდ.", "გადახ.", "პირობ.", "გენ.", "გადახ."];
+  const STEP_LABELS = ["პროდუქტი", "გადახდა", "პირობები", "გენ-ცია", "გაგ-ვნა"];
   const progressIdx = STEPS.indexOf(step === "warnings" ? "preview" : step);
 
   return (

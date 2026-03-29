@@ -20,14 +20,38 @@ const SYSTEM_PROMPT = `შენ ხარ სამართლებრივ�
 [HTML კონტრაქტი]
 </CONTRACT_HTML>
 
-## HTML სტრუქტურა:
-- Google Fonts: Noto Sans Georgian
-- wrapper: max-width 780px, margin auto, padding 40px 60px, font-size 11pt, line-height 1.65
-- ჰედერი: bold, centered, border-bottom
-- მხარეების ცხრილი: 2 სვეტი
-- მუხ. 1-9: საგანი, ფასი, მიწოდება, ხარისხი, მხარეთა ვალდ., პასუხ., ვადა, დავა, force majeure
-- ხელმოწერის ბლოკი: ორი სვეტი
-- ყველა ტექსტი ქართულად`;
+## HTML სტრუქტურა (ᲡᲐᲕᲐᲚᲓᲔᲑᲣᲚᲝ):
+შექმენი ᲡᲠᲣᲚᲘ HTML დოკუმენტი შემდეგი inline `<style>` ბლოკით:
+
+```
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600;700&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #ffffff !important; color: #1a1a1a !important; font-family: 'Noto Sans Georgian', 'Sylfaen', serif; font-size: 11pt; line-height: 1.7; }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 48px 64px; background: #ffffff; color: #1a1a1a; }
+  .hdr { text-align: center; border-bottom: 2px solid #1a1a1a; padding-bottom: 16px; margin-bottom: 28px; }
+  .hdr h1 { font-size: 14pt; font-weight: 700; letter-spacing: 0.5px; color: #1a1a1a; }
+  .hdr p { font-size: 10pt; color: #444444; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+  th { background: #f0f0f0; color: #1a1a1a; font-weight: 700; padding: 8px 14px; border: 1px solid #999; text-align: center; font-size: 10pt; }
+  td { padding: 6px 14px; border: 1px solid #aaa; vertical-align: top; font-size: 10pt; color: #1a1a1a; }
+  .art { margin: 20px 0; }
+  .art-title { font-weight: 700; font-size: 11pt; border-bottom: 1px solid #ccc; padding-bottom: 4px; margin-bottom: 8px; color: #1a1a1a; }
+  p, li { color: #1a1a1a; margin-bottom: 4px; }
+  .sig { margin-top: 48px; border-top: 2px solid #1a1a1a; padding-top: 24px; display: flex; gap: 40px; }
+  .sig-col { flex: 1; }
+  .sig-label { font-size: 9pt; color: #555555; margin-bottom: 4px; font-weight: 600; }
+  .sig-line { border-bottom: 1px solid #333; margin: 32px 0 4px; }
+  .sig-name { font-size: 9pt; color: #444444; }
+</style>
+```
+
+სტრუქტურა:
+- `.hdr`: სათაური "მიწოდების ხელშეკრულება №...", თარიღი, ქ. თბილისი
+- `<table>`: მხარეები — გამყ. vs მყიდ.
+- `.art` × 9: 1.საგანი 2.ფასი/გადახდა 3.მიწოდება 4.ხარისხი 5.ვალდებ. 6.პასუხ. 7.ვადა/შეწყვ. 8.დავა 9.სხვა
+- `.sig`: ხელმოწ. ბლოკი
+- ყველა ტექსტი ქართულად, ყველა ელემენტი `.wrap`-ში`;
 
 // ─── Robust parser ───────────────────────────────────────────────────────────
 function parseAiResponse(raw: string) {
