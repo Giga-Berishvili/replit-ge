@@ -3,6 +3,7 @@ import {
   db, usersTable, listingsTable, reportsTable,
   conversationsTable, messagesTable,
   verificationRecordsTable, verificationAppealsTable,
+  reviewsTable,
 } from "@workspace/db";
 import { eq, desc, sql, isNull, count, and, ilike, or } from "drizzle-orm";
 import { pgTable, varchar, text, timestamp } from "drizzle-orm/pg-core";
@@ -360,6 +361,65 @@ router.patch("/admin/verification/:id", async (req: Request, res: Response) => {
     verifiedAt: status === "verified" ? new Date() : undefined,
     updatedAt: new Date(),
   }).where(eq(verificationRecordsTable.id, id));
+  res.json({ success: true });
+});
+
+// ── Admin: Reviews Moderation ─────────────────────────────────────────────────
+
+router.get("/admin/reviews", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  if (!await checkAdmin(req.user!.id)) { res.status(403).json({ error: "Admin only" }); return; }
+  const { status = "all" } = req.query as { status?: string };
+  const rows = await db.select({
+    id: reviewsTable.id,
+    reviewerId: reviewsTable.reviewerId,
+    revieweeId: reviewsTable.revieweeId,
+    rating: reviewsTable.rating,
+    comment: reviewsTable.comment,
+    tags: reviewsTable.tags,
+    moderationStatus: reviewsTable.moderationStatus,
+    moderationNote: reviewsTable.moderationNote,
+    conversationId: reviewsTable.conversationId,
+    createdAt: reviewsTable.createdAt,
+  }).from(reviewsTable)
+    .where(status !== "all" ? eq(reviewsTable.moderationStatus, status as "pending" | "approved" | "flagged" | "removed") : undefined)
+    .orderBy(desc(reviewsTable.createdAt));
+
+  const userIds = [...new Set([...rows.map(r => r.reviewerId), ...rows.map(r => r.revieweeId)])];
+  const users = userIds.length > 0
+    ? await db.select({ id: usersTable.id, firstName: usersTable.firstName, lastName: usersTable.lastName, email: usersTable.email }).from(usersTable).where(or(...userIds.map(id => eq(usersTable.id, id))))
+    : [];
+  const userMap: Record<string, { name: string; email: string }> = {};
+  for (const u of users) {
+    userMap[u.id] = { name: `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || u.email, email: u.email };
+  }
+
+  res.json({
+    reviews: rows.map(r => ({
+      ...r,
+      createdAt: r.createdAt.toISOString(),
+      reviewerName: userMap[r.reviewerId]?.name ?? r.reviewerId,
+      reviewerEmail: userMap[r.reviewerId]?.email ?? "",
+      revieweeName: userMap[r.revieweeId]?.name ?? r.revieweeId,
+      revieweeEmail: userMap[r.revieweeId]?.email ?? "",
+    })),
+    total: rows.length,
+  });
+});
+
+router.patch("/admin/reviews/:id", async (req: Request, res: Response) => {
+  if (!requireAuth(req, res)) return;
+  if (!await checkAdmin(req.user!.id)) { res.status(403).json({ error: "Admin only" }); return; }
+  const { id } = req.params;
+  const { moderationStatus, moderationNote } = req.body as { moderationStatus: string; moderationNote?: string };
+  if (!["pending", "approved", "flagged", "removed"].includes(moderationStatus)) {
+    res.status(400).json({ error: "Invalid status" }); return;
+  }
+  await db.update(reviewsTable).set({
+    moderationStatus: moderationStatus as "pending" | "approved" | "flagged" | "removed",
+    moderationNote: moderationNote ?? null,
+    updatedAt: new Date(),
+  }).where(eq(reviewsTable.id, id));
   res.json({ success: true });
 });
 

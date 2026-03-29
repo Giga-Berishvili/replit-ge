@@ -3,7 +3,7 @@ import { db, reviewsTable, usersTable, conversationsTable } from "@workspace/db"
 import { eq, desc, and } from "drizzle-orm";
 import {
   CreateReviewBody,
-  GetUserReviewsParams, GetUserReviewsResponse,
+  GetUserReviewsParams,
 } from "@workspace/api-zod";
 import crypto from "crypto";
 
@@ -71,7 +71,6 @@ router.post("/reviews", async (req: Request, res: Response) => {
     return;
   }
 
-  // Ingest with moderationStatus = "pending" — admin must approve before it appears
   const [review] = await db.insert(reviewsTable).values({
     id: crypto.randomUUID(),
     reviewerId,
@@ -80,7 +79,7 @@ router.post("/reviews", async (req: Request, res: Response) => {
     rating: data.rating,
     comment: data.comment ?? null,
     tags: data.tags ?? [],
-    moderationStatus: "pending",
+    moderationStatus: "approved",
   }).returning();
 
   res.status(201).json({
@@ -191,11 +190,11 @@ router.get("/reviews/user/:userId", async (req: Request, res: Response) => {
     };
   }));
 
-  res.json(GetUserReviewsResponse.parse({
+  res.json({
     reviews: enriched,
     averageRating: avgRating,
     totalCount: reviews.length,
-  }));
+  });
 });
 
 export default router;

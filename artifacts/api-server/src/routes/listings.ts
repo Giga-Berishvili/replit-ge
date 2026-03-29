@@ -46,7 +46,7 @@ async function buildListingSummary(listing: typeof listingsTable.$inferSelect, u
   const [verification] = await db.select().from(verificationRecordsTable).where(eq(verificationRecordsTable.userId, listing.farmerId));
   const [image] = await db.select().from(listingImagesTable).where(eq(listingImagesTable.listingId, listing.id)).limit(1);
   const [region] = listing.regionId ? await db.select().from(regionsTable).where(eq(regionsTable.id, listing.regionId)) : [null];
-  const reviews = await db.select().from(reviewsTable).where(eq(reviewsTable.revieweeId, listing.farmerId));
+  const reviews = await db.select().from(reviewsTable).where(and(eq(reviewsTable.revieweeId, listing.farmerId), eq(reviewsTable.moderationStatus, "approved")));
   const avgRating = reviews.length > 0 ? reviews.reduce((a, r) => a + r.rating, 0) / reviews.length : null;
 
   return {
@@ -178,7 +178,7 @@ async function buildListingDetail(listingId: string, userId?: string) {
   const [region] = listing.regionId ? await db.select().from(regionsTable).where(eq(regionsTable.id, listing.regionId)) : [null];
   const images = await db.select().from(listingImagesTable).where(eq(listingImagesTable.listingId, listingId)).orderBy(listingImagesTable.sortOrder);
   const documents = await db.select().from(listingDocumentsTable).where(eq(listingDocumentsTable.listingId, listingId));
-  const reviews = await db.select().from(reviewsTable).where(eq(reviewsTable.revieweeId, listing.farmerId));
+  const reviews = await db.select().from(reviewsTable).where(and(eq(reviewsTable.revieweeId, listing.farmerId), eq(reviewsTable.moderationStatus, "approved")));
   const avgRating = reviews.length > 0 ? reviews.reduce((a, r) => a + r.rating, 0) / reviews.length : null;
 
   let isSaved = false;
