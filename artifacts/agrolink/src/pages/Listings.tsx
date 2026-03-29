@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation, useSearch } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Input, Button, Card } from "@/components/ui/design-system";
@@ -7,10 +7,34 @@ import {
   useListListings, useListCategories, useListRegions,
   useGetCurrentUser, useGetSavedItems, useListProductsByCategory,
 } from "@workspace/api-client-react";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@workspace/replit-auth-web";
+import { useBehaviorTracker } from "@/hooks/use-behavior-tracker";
 import {
   Search, Filter, SlidersHorizontal, X, ChevronDown, CheckCircle2, ChevronRight,
+  Tag, Package, FileText,
 } from "lucide-react";
+
+const BASE = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
+type Suggestion = {
+  type: "product" | "category" | "listing_name";
+  id?: string;
+  name: string;
+  categoryId?: string;
+  productId?: string;
+};
+function useSearchSuggestions(q: string) {
+  return useQuery<{ suggestions: Suggestion[] }>({
+    queryKey: ["search-suggestions", q],
+    queryFn: async () => {
+      const r = await fetch(`${BASE}/api/search-suggestions?q=${encodeURIComponent(q)}`, { credentials: "include" });
+      if (!r.ok) return { suggestions: [] };
+      return r.json();
+    },
+    enabled: q.trim().length >= 2,
+    staleTime: 60 * 1000,
+  });
+}
 
 function parseFilters(search: string) {
   const p = new URLSearchParams(search);
@@ -295,6 +319,23 @@ export default function Listings() {
   const [searchInput, setSearchInput] = useState("");
   const [priceMinInput, setPriceMinInput] = useState("");
   const [priceMaxInput, setPriceMaxInput] = useState("");
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+  const { track } = useBehaviorTracker();
+
+  const { data: suggestionsData } = useSearchSuggestions(searchInput);
+  const suggestions = suggestionsData?.suggestions ?? [];
+
+  // Close suggestions when clicking outside
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
 
   const filters = parseFilters(search);
 
@@ -407,21 +448,85 @@ export default function Listings() {
 
         {/* Search + Controls */}
         <div className="flex flex-col sm:flex-row gap-3 mb-6">
-          <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
+          <div className="relative flex-1" ref={searchBoxRef}>
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5 z-10" />
             <Input
-              placeholder="მოძებნეთ პროდუქტი..."
+              placeholder="მოძებნეთ პროდუქტი, კატეგორია..."
               className="pl-12"
               value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+              onChange={(e) => {
+                setSearchInput(e.target.value);
+                setShowSuggestions(true);
+              }}
+              onFocus={() => { if (searchInput.length >= 2) setShowSuggestions(true); }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setShowSuggestions(false);
+                if (e.key === "Enter") {
+                  setShowSuggestions(false);
+                  if (searchInput.trim()) {
+                    track({ eventType: "search", queryText: searchInput.trim() });
+                  }
+                }
+              }}
             />
             {searchInput && (
               <button
-                onClick={() => setSearchInput("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                onClick={() => { setSearchInput(""); setShowSuggestions(false); }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground z-10"
               >
                 <X className="w-4 h-4" />
               </button>
+            )}
+
+            {/* Suggestions dropdown */}
+            {showSuggestions && suggestions.length > 0 && (
+              <div className="absolute top-full left-0 right-0 mt-1.5 bg-background border border-border rounded-xl shadow-lg z-50 overflow-hidden">
+                <div className="p-1">
+                  {suggestions.map((s, i) => (
+                    <button
+                      key={`${s.type}:${s.id ?? s.name}`}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-muted text-left transition-colors group"
+                      onMouseDown={(e) => {
+                        e.preventDefault(); // prevent input blur
+                        setShowSuggestions(false);
+                        if (s.type === "category" && s.id) {
+                          setSearchInput("");
+                          setLocation("/listings" + buildSearch({ ...parseFilters(search), categoryId: s.id, productId: "" }));
+                          track({ eventType: "click_category", categoryId: s.id });
+                        } else if (s.type === "product" && s.id) {
+                          setSearchInput("");
+                          setLocation("/listings" + buildSearch({ ...parseFilters(search), categoryId: s.categoryId || "", productId: s.id }));
+                          track({ eventType: "click_category", categoryId: s.categoryId, productId: s.id });
+                        } else {
+                          setSearchInput(s.name);
+                          track({ eventType: "search", queryText: s.name, productId: s.productId, categoryId: s.categoryId });
+                        }
+                      }}
+                    >
+                      {s.type === "category" ? (
+                        <Tag className="w-4 h-4 text-primary shrink-0" />
+                      ) : s.type === "product" ? (
+                        <Package className="w-4 h-4 text-emerald-600 shrink-0" />
+                      ) : (
+                        <Search className="w-4 h-4 text-muted-foreground shrink-0" />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <span className="text-sm font-medium text-foreground">{s.name}</span>
+                        {s.type === "category" && (
+                          <span className="ml-2 text-xs text-muted-foreground">კატეგორია</span>
+                        )}
+                        {s.type === "product" && (
+                          <span className="ml-2 text-xs text-muted-foreground">პროდუქტი</span>
+                        )}
+                      </div>
+                      <ChevronRight className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </button>
+                  ))}
+                </div>
+                <div className="border-t border-border px-3 py-2 bg-muted/30">
+                  <p className="text-[11px] text-muted-foreground">Enter — ძიება ყველა შედეგში</p>
+                </div>
+              </div>
             )}
           </div>
 

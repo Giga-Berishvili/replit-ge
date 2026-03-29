@@ -2,10 +2,11 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import {
   db, listingsTable, listingImagesTable, listingDocumentsTable,
   savedListingsTable, farmerProfilesTable, usersTable, verificationRecordsTable,
-  reviewsTable, priceReferencesTable, regionsTable, pendingUploadsTable, notificationsTable, type InsertListing,
+  reviewsTable, priceReferencesTable, regionsTable, pendingUploadsTable, notificationsTable,
+  productsTable, productCategoriesTable, type InsertListing,
 } from "@workspace/db";
 import { sendToUser } from "../lib/ws-clients";
-import { eq, and, ilike, desc, asc, sql, inArray, isNull } from "drizzle-orm";
+import { eq, and, ilike, or, desc, asc, sql, inArray, isNull } from "drizzle-orm";
 import {
   ListListingsQueryParams, ListListingsResponse, CreateListingBody,
   GetMyListingsResponse, GetListingByIdParams, GetListingByIdResponse,
@@ -89,7 +90,29 @@ router.get("/listings", async (req: Request, res: Response) => {
   if (farmerId) conditions.push(eq(listingsTable.farmerId, farmerId));
   if (deliveryAvailable) conditions.push(sql`${listingsTable.deliveryType} != 'none'`);
   if (recurringSupply) conditions.push(sql`${listingsTable.supplyFrequency} != 'one_time'`);
-  if (search) conditions.push(ilike(listingsTable.productName, `%${search}%`));
+  if (search) {
+    // Multi-term fuzzy search: split by whitespace, each term must match somewhere
+    const terms = search.trim().split(/\s+/).filter(Boolean).slice(0, 5);
+    if (terms.length === 1) {
+      // Single term: also match category/product names
+      const [matchingProducts, matchingCategories] = await Promise.all([
+        db.select({ id: productsTable.id }).from(productsTable).where(ilike(productsTable.nameKa, `%${terms[0]}%`)),
+        db.select({ id: productCategoriesTable.id }).from(productCategoriesTable).where(ilike(productCategoriesTable.nameKa, `%${terms[0]}%`)),
+      ]);
+      const productIds = matchingProducts.map(p => p.id);
+      const categoryIds = matchingCategories.map(c => c.id);
+      const textCondition = ilike(listingsTable.productName, `%${terms[0]}%`);
+      const productCondition = productIds.length > 0 ? inArray(listingsTable.productId, productIds) : null;
+      const categoryCondition = categoryIds.length > 0 ? inArray(listingsTable.categoryId, categoryIds) : null;
+      const orClauses = [textCondition, productCondition, categoryCondition].filter(Boolean) as any[];
+      conditions.push(or(...orClauses) as any);
+    } else {
+      // Multi-term: each term reduces results (AND logic on name)
+      for (const term of terms) {
+        conditions.push(ilike(listingsTable.productName, `%${term}%`));
+      }
+    }
+  }
   if (minPrice != null) conditions.push(sql`${listingsTable.pricePerUnit}::numeric >= ${minPrice}`);
   if (maxPrice != null) conditions.push(sql`${listingsTable.pricePerUnit}::numeric <= ${maxPrice}`);
 

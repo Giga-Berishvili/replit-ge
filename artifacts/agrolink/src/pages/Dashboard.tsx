@@ -7,16 +7,39 @@ import { ProfileCompletenessBar } from "@/components/shared/ProfileCompletenessW
 import {
   useGetVerificationStatus,
   useGetMyListings,
-  useListListings,
   useGetFarmerProfile,
   useGetRestaurantProfile,
   useGetDashboardStats,
   useGetSavedItems,
   useListContracts,
 } from "@workspace/api-client-react";
-import { PlusCircle, Search, ShieldAlert, FileText, TrendingUp, MessageSquare, Package, CheckCircle, ShieldCheck, Star, ArrowUp, Minus, ArrowDown, Heart, Handshake, ChevronRight } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useBehaviorTracker } from "@/hooks/use-behavior-tracker";
+import { PlusCircle, Search, ShieldAlert, FileText, TrendingUp, MessageSquare, Package, CheckCircle, ShieldCheck, Star, ArrowUp, Minus, ArrowDown, Heart, Handshake, ChevronRight, Sparkles, Flame } from "lucide-react";
 import { Link } from "wouter";
+
+const BASE = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
+type RecommendedListing = {
+  id: string; productName: string; farmerId: string; farmerName: string | null;
+  farmName: string | null; farmerVerified: boolean; farmerProfileImageUrl: string | null;
+  categoryId: string; productId: string | null; regionId: string | null; regionName: string | null;
+  pricePerUnit: string | null; unitType: string | null; priceNegotiable: boolean;
+  deliveryType: string; images: any[]; averageRating: null; reviewCount: number; publishedAt: string | null;
+};
 import { AgreementCalendar } from "@/components/shared/AgreementCalendar";
+
+function useRecommendations(enabled: boolean) {
+  return useQuery<{ listings: RecommendedListing[]; mode: string }>({
+    queryKey: ["recommendations"],
+    queryFn: async () => {
+      const r = await fetch(`${BASE}/api/recommendations?limit=8`, { credentials: "include" });
+      if (!r.ok) throw new Error("Failed");
+      return r.json();
+    },
+    enabled,
+    staleTime: 5 * 60 * 1000,
+  });
+}
 
 export default function Dashboard() {
   const { userProfile, isLoading } = useAuthGuard(true);
@@ -332,9 +355,11 @@ const TrendIcon = ({ trend }: { trend: "up" | "down" | "stable" }) =>
   : <Minus className="w-3.5 h-3.5 text-muted-foreground" />;
 
 function RestaurantDashboard({ stats }: { stats: StatsType }) {
-  const { data: recommendations, isLoading } = useListListings({ limit: 4 });
+  const { data: recData, isLoading } = useRecommendations(true);
   const { data: savedItems } = useGetSavedItems();
   const savedListingIds = new Set((savedItems?.savedListings ?? []).map(s => s.listingId));
+  const recommendations = recData?.listings ?? [];
+  const recMode = recData?.mode ?? "popular";
 
   return (
     <div className="space-y-10">
@@ -368,7 +393,7 @@ function RestaurantDashboard({ stats }: { stats: StatsType }) {
         />
         <StatCard
           label="ყველა პროდ."
-          value={recommendations?.total ?? 0}
+          value={recommendations.length > 0 ? "↗" : "0"}
           icon={<Search className="w-6 h-6" />}
           href="/listings"
           color="emerald"
@@ -414,21 +439,36 @@ function RestaurantDashboard({ stats }: { stats: StatsType }) {
         </Link>
       </Card>
 
-      {/* Recommended Listings */}
+      {/* Personalized Recommendations */}
       <div>
-        <div className="flex justify-between items-end mb-6">
-          <h2 className="text-xl font-bold">რეკომენდირებული პროდუქტები</h2>
-          <Link href="/listings" className="text-primary font-semibold hover:underline">ყველას ნახვა</Link>
+        <div className="flex justify-between items-end mb-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              {recMode === "personalized" ? (
+                <><Sparkles className="w-5 h-5 text-primary" />
+                <h2 className="text-xl font-bold">თქვენთვის შერჩეული</h2></>
+              ) : (
+                <><Flame className="w-5 h-5 text-amber-500" />
+                <h2 className="text-xl font-bold">პოპულარული პროდუქტები</h2></>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {recMode === "personalized"
+                ? "თქვენი გამოყენების ისტორიის მიხედვით"
+                : "ყველაზე საიმედო და შეფასებული მომწოდებლები"}
+            </p>
+          </div>
+          <Link href="/listings" className="text-primary font-semibold hover:underline text-sm">ყველას ნახვა →</Link>
         </div>
 
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[1, 2, 3, 4].map(i => <div key={i} className="h-72 bg-muted animate-pulse rounded-2xl" />)}
           </div>
-        ) : recommendations?.listings.length ? (
+        ) : recommendations.length ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {recommendations.listings.map(listing => (
-              <ListingCard key={listing.id} listing={listing} savedListingIds={savedListingIds} />
+            {recommendations.slice(0, 8).map(listing => (
+              <ListingCard key={listing.id} listing={listing as any} savedListingIds={savedListingIds} />
             ))}
           </div>
         ) : (

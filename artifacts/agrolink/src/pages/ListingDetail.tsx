@@ -12,15 +12,20 @@ import {
   useListConversations,
   useReviewEligibility,
 } from "@workspace/api-client-react";
+import { useQuery } from "@tanstack/react-query";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
+import { useBehaviorTracker } from "@/hooks/use-behavior-tracker";
+import { ListingCard } from "@/components/shared/ListingCard";
 import {
   MapPin, Package, ShieldCheck, Truck, MessageSquare, ArrowLeft,
   TrendingUp, TrendingDown, Minus, RefreshCw, Leaf, ChevronLeft, ChevronRight,
-  Star, Calendar, Info, AlertCircle, PenLine, Heart, ExternalLink
+  Star, Calendar, Info, AlertCircle, PenLine, Heart, ExternalLink, Layers,
 } from "lucide-react";
 import { format } from "date-fns";
 import { StarRatingForm } from "@/components/shared/StarRatingForm";
 import { ReliabilityBadge } from "@/components/shared/ReliabilityBadge";
+
+const BASE = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
 
 const SUPPLY_LABELS: Record<string, string> = {
   one_time: "ერთჯერადი",
@@ -213,10 +218,37 @@ export default function ListingDetail() {
   const [, setLocation] = useLocation();
   const [showRatingForm, setShowRatingForm] = useState(false);
   const [isSupplierSaved, setIsSupplierSaved] = useState(false);
+  const { track } = useBehaviorTracker();
 
   const { data: listing, isLoading } = useGetListingById(params?.id || "", {
     query: { enabled: !!params?.id }
   });
+
+  // Track listing view for personalization (once per listing)
+  useEffect(() => {
+    if (listing && params?.id) {
+      track({
+        eventType: "view_listing",
+        listingId: params.id,
+        categoryId: listing.categoryId,
+        productId: listing.productId,
+        metadata: { price: listing.pricePerUnit ? Number(listing.pricePerUnit) : undefined },
+      });
+    }
+  }, [params?.id, listing?.id]);
+
+  // Similar listings
+  const { data: similarData } = useQuery<{ listings: any[] }>({
+    queryKey: ["similar-listings", params?.id],
+    queryFn: async () => {
+      const r = await fetch(`${BASE}/api/recommendations?similarTo=${params!.id}&limit=4`, { credentials: "include" });
+      if (!r.ok) return { listings: [] };
+      return r.json();
+    },
+    enabled: !!params?.id && !!listing,
+    staleTime: 5 * 60 * 1000,
+  });
+  const similarListings = similarData?.listings ?? [];
 
   const isRestaurant = userProfile?.role === "restaurant";
 
@@ -695,6 +727,21 @@ export default function ListingDetail() {
                   onCancel={() => setShowRatingForm(false)}
                 />
               )}
+            </div>
+          )}
+
+          {/* Similar listings */}
+          {similarListings.length > 0 && (
+            <div className="mt-4 pt-8 border-t border-border">
+              <div className="flex items-center gap-2 mb-5">
+                <Layers className="w-5 h-5 text-primary" />
+                <h3 className="text-lg font-bold">მსგავსი განცხადებები</h3>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {similarListings.map(l => (
+                  <ListingCard key={l.id} listing={l} savedListingIds={new Set()} />
+                ))}
+              </div>
             </div>
           )}
 

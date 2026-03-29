@@ -4,6 +4,17 @@
 
 Full-stack B2B agro-platform for Georgia, connecting farmers directly with restaurants and businesses. Built with pnpm workspaces monorepo using TypeScript.
 
+## Completed Features
+
+1. Listings with Georgian product categories, regional filters, verified badge
+2. Admin moderation panel (approve/reject listings, user management)
+3. Dual-mode verification (document upload + farm GPS visit)
+4. Real-time WebSocket messaging (conversations, read receipts)
+5. "შეთავაზება" negotiation system (contract lifecycle, revision flow)
+6. Supplier Reliability Score badges (composite score from contracts + ratings)
+7. Market Price Intelligence (29 price references, regional matching, admin CRUD)
+8. Smart Search & Matching — `user_behavior_events` table, `/behavior-event` tracking, `/search-suggestions` autocomplete, `/recommendations` personalized scoring (category 30pt, product 15pt, price alignment 15pt, reliability 25pt, verified 10pt, trusted supplier 10pt, recency 5pt), Dashboard mode labels (Sparkles=personalized / Flame=popular), Listings search suggestions dropdown, ListingDetail similar listings panel
+
 ## Stack
 
 - **Monorepo tool**: pnpm workspaces
