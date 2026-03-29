@@ -16,7 +16,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
 import { useBehaviorTracker } from "@/hooks/use-behavior-tracker";
-import { PlusCircle, Search, ShieldAlert, FileText, TrendingUp, MessageSquare, Package, CheckCircle, ShieldCheck, Star, ArrowUp, Minus, ArrowDown, Heart, Handshake, ChevronRight, Sparkles, Flame, BrainCircuit, AlertCircle, Clock, ShoppingCart, Leaf, Loader2 } from "lucide-react";
+import { PlusCircle, Search, ShieldAlert, FileText, TrendingUp, MessageSquare, Package, CheckCircle, ShieldCheck, Star, ArrowUp, Minus, ArrowDown, Heart, Handshake, ChevronRight, Sparkles, Flame, BrainCircuit, AlertCircle, Clock, ShoppingCart, Leaf, Loader2, Sprout, TrendingDown, BarChart2, Lightbulb } from "lucide-react";
 import { Link } from "wouter";
 
 const BASE = (import.meta.env.BASE_URL ?? "").replace(/\/$/, "");
@@ -223,6 +223,204 @@ function DemandForecastCard({ isRestaurant }: { isRestaurant: boolean }) {
           <span>პროგნოზი დაახლოებითია — საბოლოო გადაწყვეტილება თქვენია</span>
         </div>
       )}
+    </Card>
+  );
+}
+
+// ── Supply Planning (Farmer) ───────────────────────────────────────────────────
+
+type SupplyInsight = {
+  productName: string;
+  listingId: string | null;
+  trend: "up" | "stable" | "down";
+  trendPercent: number;
+  demand: "high" | "medium" | "low";
+  action: "grow_more" | "maintain" | "reduce";
+  message: string;
+  signals: string[];
+  weeklyViews: number;
+  monthlyViews: number;
+  weeklySaves: number;
+  monthlyChats: number;
+  monthlyContracts: number;
+};
+
+type SupplyPlanningData = {
+  insights: SupplyInsight[];
+  topProduct: string | null;
+  hasData: boolean;
+  generatedAt: string;
+};
+
+function useSupplyPlanning(enabled: boolean) {
+  return useQuery<SupplyPlanningData>({
+    queryKey: ["supply-planning"],
+    queryFn: async () => {
+      const r = await fetch(`${BASE}/api/supply-planning`, { credentials: "include" });
+      if (!r.ok) throw new Error("supply-planning failed");
+      return r.json();
+    },
+    enabled,
+    staleTime: 10 * 60 * 1000,
+  });
+}
+
+const DEMAND_CONFIG = {
+  high:   { label: "მაღალი მოთხოვნა", bg: "bg-emerald-50", border: "border-emerald-200", text: "text-emerald-700", dot: "bg-emerald-500" },
+  medium: { label: "საშ. მოთხოვნა",   bg: "bg-amber-50",   border: "border-amber-200",   text: "text-amber-700",   dot: "bg-amber-400"  },
+  low:    { label: "დაბალი მოთხოვნა", bg: "bg-rose-50",    border: "border-rose-200",    text: "text-rose-600",    dot: "bg-rose-400"   },
+};
+
+const ACTION_CONFIG = {
+  grow_more: { label: "გაზარდეთ",  bg: "bg-emerald-100", text: "text-emerald-800", icon: <Sprout className="w-3 h-3" /> },
+  maintain:  { label: "შეინარჩუნეთ", bg: "bg-sky-100",     text: "text-sky-800",     icon: <Minus className="w-3 h-3" />  },
+  reduce:    { label: "შეამცირეთ", bg: "bg-rose-100",    text: "text-rose-800",    icon: <TrendingDown className="w-3 h-3" /> },
+};
+
+const TREND_ICON = {
+  up:     <ArrowUp className="w-3.5 h-3.5 text-emerald-600" />,
+  down:   <ArrowDown className="w-3.5 h-3.5 text-rose-500" />,
+  stable: <Minus className="w-3.5 h-3.5 text-muted-foreground" />,
+};
+
+function SupplyPlanningCard({ isFarmer }: { isFarmer: boolean }) {
+  const { data, isLoading } = useSupplyPlanning(isFarmer);
+  const [period, setPeriod] = useLocalState<"weekly" | "monthly">("monthly");
+  const [expanded, setExpanded] = useLocalState(false);
+
+  if (!isFarmer) return null;
+
+  const insights = data?.insights ?? [];
+  const visibleInsights = expanded ? insights : insights.slice(0, 4);
+  const hasMore = insights.length > 4;
+
+  return (
+    <Card className="overflow-hidden">
+      {/* Header */}
+      <div className="px-5 py-4 border-b border-border/60 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-emerald-100 flex items-center justify-center shrink-0">
+            <BarChart2 className="w-4 h-4 text-emerald-700" />
+          </div>
+          <div>
+            <h3 className="font-bold text-sm leading-tight">მოთხოვნის ანალიზი</h3>
+            <p className="text-[11px] text-muted-foreground leading-tight">
+              {data?.topProduct
+                ? `ყველაზე მოთხოვნადი: ${data.topProduct}`
+                : "თქვენი პროდუქტების ბაზრის სურათი"}
+            </p>
+          </div>
+        </div>
+        {/* Period toggle */}
+        <div className="flex items-center rounded-full border border-border bg-muted p-0.5 shrink-0 text-[11px] font-medium">
+          <button
+            onClick={() => setPeriod("weekly")}
+            className={`px-2.5 py-1 rounded-full transition-colors ${period === "weekly" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"}`}
+          >
+            კვირა
+          </button>
+          <button
+            onClick={() => setPeriod("monthly")}
+            className={`px-2.5 py-1 rounded-full transition-colors ${period === "monthly" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"}`}
+          >
+            თვე
+          </button>
+        </div>
+      </div>
+
+      {/* Body */}
+      <div className="p-4">
+        {isLoading ? (
+          <div className="flex items-center gap-2 py-6 text-muted-foreground justify-center">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span className="text-sm">ანალიზი მუშავდება...</span>
+          </div>
+        ) : insights.length === 0 ? (
+          <div className="flex flex-col items-center text-center py-8 gap-3">
+            <Sprout className="w-9 h-9 text-muted-foreground/30" />
+            <div>
+              <p className="text-sm font-semibold">მონაცემები ჯერ არ არის</p>
+              <p className="text-xs text-muted-foreground mt-1 max-w-[260px]">
+                განცხადებების გამოქვეყნების შემდეგ, მყიდველების ქმედებების მიხედვით, ანალიზი გამოჩნდება.
+              </p>
+            </div>
+            <Link href="/listings/new">
+              <Button size="sm" variant="outline">განცხადების დამატება</Button>
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {!data?.hasData && (
+              <div className="flex items-start gap-2 text-xs text-sky-700 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2 mb-1">
+                <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>ახლა მყიდველების ინტერაქცია ნაკლებია. მეტი განცხადება = მეტი მონაცემი.</span>
+              </div>
+            )}
+
+            {visibleInsights.map((ins, idx) => {
+              const dm = DEMAND_CONFIG[ins.demand];
+              const ac = ACTION_CONFIG[ins.action];
+              const viewCount = period === "weekly" ? ins.weeklyViews : ins.monthlyViews;
+              const saves = ins.weeklySaves;
+
+              return (
+                <div
+                  key={idx}
+                  className={`rounded-xl border px-3.5 py-3 ${dm.bg} ${dm.border} space-y-2`}
+                >
+                  {/* Row 1: product + trend + demand badge */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {TREND_ICON[ins.trend]}
+                      <span className="text-sm font-bold truncate">{ins.productName}</span>
+                      {ins.trendPercent !== 0 && (
+                        <span className={`text-[10px] font-medium ${ins.trend === "up" ? "text-emerald-600" : ins.trend === "down" ? "text-rose-500" : "text-muted-foreground"}`}>
+                          {ins.trend === "up" ? "+" : ""}{ins.trendPercent}%
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${dm.bg} ${dm.text} border ${dm.border}`}>
+                        {dm.label}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Row 2: insight message */}
+                  <p className={`text-xs leading-snug ${dm.text}`}>{ins.message}</p>
+
+                  {/* Row 3: stats + action */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+                      {viewCount > 0 && <span>{viewCount} ნახვა</span>}
+                      {ins.monthlyChats > 0 && <span>{ins.monthlyChats} შეტყობ.</span>}
+                      {ins.monthlyContracts > 0 && <span>{ins.monthlyContracts} ხელშ.</span>}
+                    </div>
+                    <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${ac.bg} ${ac.text}`}>
+                      {ac.icon} {ac.label}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+
+            {hasMore && (
+              <button
+                onClick={() => setExpanded(e => !e)}
+                className="w-full text-xs text-primary hover:underline py-1 text-center font-medium"
+              >
+                {expanded ? "ნაკლების ჩვენება ↑" : `კიდევ ${insights.length - 4} პროდუქტი ↓`}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Footer */}
+      <div className="px-5 pb-3 pt-2 border-t border-border/40 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+        <Clock className="w-3 h-3" />
+        <span>ეფუძნება ბოლო {period === "weekly" ? "7" : "30"} დღის მყიდველების ქმედებებს</span>
+      </div>
     </Card>
   );
 }
@@ -486,6 +684,9 @@ function FarmerDashboard({ stats }: { stats: StatsType }) {
           )}
         </div>
       </Card>
+
+      {/* Supply Planning */}
+      <SupplyPlanningCard isFarmer={true} />
 
       {/* Active Agreements */}
       <ActiveAgreementsSection isFarmer={true} />
