@@ -1,4 +1,5 @@
 import { useRoute, Link } from "wouter";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Card, Button, Badge } from "@/components/ui/design-system";
@@ -20,6 +21,9 @@ import {
   User,
   Leaf,
   ChevronRight,
+  Images,
+  ZoomIn,
+  X,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { ListingCard } from "@/components/shared/ListingCard";
@@ -57,6 +61,7 @@ export default function PublicProfile() {
   const userId = params?.userId ?? "";
   const { userProfile } = useAuthGuard(false);
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   const { data: farmerProfile, isLoading: farmerLoading } = useGetFarmerProfileById(userId, {
     query: { enabled: !!userId, retry: false },
@@ -113,6 +118,9 @@ export default function PublicProfile() {
   const agricultureTypes: string[] = farmerProfile?.agricultureTypes ?? [];
   const productTypes: string[] = farmerProfile?.productTypes ?? [];
   const businessTypes: string[] = restaurantProfile?.businessTypes ?? [];
+  const galleryImages: string[] = isFarmer
+    ? ((farmerProfile as unknown as { galleryImages?: string[] })?.galleryImages ?? [])
+    : ((restaurantProfile as { galleryImages?: string[] } | null)?.galleryImages ?? []);
 
   const regionName = listings[0]?.regionName ?? null;
 
@@ -234,6 +242,30 @@ export default function PublicProfile() {
               ჩვენს შესახებ
             </h2>
             <p className="text-sm text-foreground/80 leading-relaxed whitespace-pre-line">{bio}</p>
+          </Card>
+        )}
+
+        {/* Gallery */}
+        {galleryImages.length > 0 && (
+          <Card className="p-6">
+            <h2 className="font-bold text-lg mb-4 flex items-center gap-2">
+              <Images className="w-5 h-5 text-primary" />
+              ფოტო გალერეა
+            </h2>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {galleryImages.map((url, i) => (
+                <button
+                  key={url + i}
+                  className="relative group aspect-square rounded-lg overflow-hidden bg-muted focus:outline-none"
+                  onClick={() => setLightboxUrl(url)}
+                >
+                  <img src={url} alt={`gallery-${i}`} className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <ZoomIn className="w-6 h-6 text-white drop-shadow" />
+                  </div>
+                </button>
+              ))}
+            </div>
           </Card>
         )}
 
@@ -386,6 +418,24 @@ export default function PublicProfile() {
         )}
 
       </PageTransition>
+
+      {/* Lightbox */}
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button className="absolute top-4 right-4 text-white p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors">
+            <X className="w-6 h-6" />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt="preview"
+            className="max-w-full max-h-full rounded-lg shadow-2xl object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
     </AppLayout>
   );
 }

@@ -43,11 +43,12 @@ router.get("/profiles/farmer", async (req: Request, res: Response) => {
     res.status(404).json({ error: "Profile not found" });
     return;
   }
-  res.json(GetFarmerProfileResponse.parse({
+  const parsed = GetFarmerProfileResponse.parse({
     ...profile,
     agricultureTypes: (profile.agricultureTypes as string[]) ?? [],
     productTypes: (profile.productTypes as string[]) ?? [],
-  }));
+  });
+  res.json({ ...parsed, galleryImages: (profile.galleryImages as string[]) ?? [] });
 });
 
 router.post("/profiles/farmer", async (req: Request, res: Response) => {
@@ -93,11 +94,12 @@ router.get("/profiles/farmer/:userId", async (req: Request, res: Response) => {
     res.status(404).json({ error: "Profile not found" });
     return;
   }
-  res.json(GetFarmerProfileByIdResponse.parse({
+  const parsed = GetFarmerProfileByIdResponse.parse({
     ...profile,
     agricultureTypes: (profile.agricultureTypes as string[]) ?? [],
     productTypes: (profile.productTypes as string[]) ?? [],
-  }));
+  });
+  res.json({ ...parsed, galleryImages: (profile.galleryImages as string[]) ?? [] });
 });
 
 router.patch("/profiles/farmer", async (req: Request, res: Response) => {
@@ -110,7 +112,7 @@ router.patch("/profiles/farmer", async (req: Request, res: Response) => {
     res.status(404).json({ error: "Profile not found" });
     return;
   }
-  const allowed = ["profileImageUrl", "farmName", "bio", "phone", "address", "regionId", "municipalityId", "village", "agricultureTypes", "productTypes"];
+  const allowed = ["profileImageUrl", "galleryImages", "farmName", "bio", "phone", "address", "regionId", "municipalityId", "village", "agricultureTypes", "productTypes"];
   const patch: Record<string, unknown> = { updatedAt: new Date() };
   for (const key of allowed) {
     if (key in req.body) patch[key] = req.body[key];
@@ -133,13 +135,14 @@ router.get("/profiles/restaurant", async (req: Request, res: Response) => {
     res.status(404).json({ error: "Profile not found" });
     return;
   }
-  res.json(GetRestaurantProfileResponse.parse({
+  const parsed = GetRestaurantProfileResponse.parse({
     ...profile,
     businessTypes: (profile.businessTypes as string[]) ?? [],
     preferredDeliveryRegions: (profile.preferredDeliveryRegions as string[]) ?? [],
     preferredCategories: (profile.preferredCategories as string[]) ?? [],
     operatingLocations: (profile.operatingLocations as string[]) ?? [],
-  }));
+  });
+  res.json({ ...parsed, galleryImages: (profile.galleryImages as string[]) ?? [] });
 });
 
 router.patch("/profiles/restaurant", async (req: Request, res: Response) => {
@@ -152,7 +155,7 @@ router.patch("/profiles/restaurant", async (req: Request, res: Response) => {
     res.status(404).json({ error: "Profile not found" });
     return;
   }
-  const allowed = ["logoUrl", "companyName", "legalName", "identificationCode", "phone", "businessTypes", "businessSize", "branchCount", "primaryRegionId", "preferredDeliveryRegions", "preferredCategories"];
+  const allowed = ["logoUrl", "galleryImages", "companyName", "legalName", "identificationCode", "phone", "businessTypes", "businessSize", "branchCount", "primaryRegionId", "preferredDeliveryRegions", "preferredCategories"];
   const patch: Record<string, unknown> = { updatedAt: new Date() };
   for (const key of allowed) {
     if (key in req.body) patch[key] = req.body[key];
@@ -182,7 +185,71 @@ router.get("/profiles/restaurant/:userId", async (req: Request, res: Response) =
     preferredDeliveryRegions: (profile.preferredDeliveryRegions as string[]) ?? [],
     preferredCategories: (profile.preferredCategories as string[]) ?? [],
     operatingLocations: (profile.operatingLocations as string[]) ?? [],
+    galleryImages: (profile.galleryImages as string[]) ?? [],
   });
+});
+
+// ── POST /profiles/gallery — add an image to the current user's gallery ────────
+router.post("/profiles/gallery", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated() || !req.user) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const { imageUrl } = req.body as { imageUrl?: string };
+  if (!imageUrl || typeof imageUrl !== "string") {
+    res.status(400).json({ error: "imageUrl required" });
+    return;
+  }
+  const role = req.user.role;
+  const MAX_GALLERY = 12;
+  if (role === "farmer") {
+    const [profile] = await db.select().from(farmerProfilesTable).where(eq(farmerProfilesTable.userId, req.user.id));
+    if (!profile) { res.status(404).json({ error: "Profile not found" }); return; }
+    const current = (profile.galleryImages as string[]) ?? [];
+    if (current.length >= MAX_GALLERY) { res.status(400).json({ error: "Gallery limit reached" }); return; }
+    const updated = [...current, imageUrl];
+    await db.update(farmerProfilesTable).set({ galleryImages: updated, updatedAt: new Date() }).where(eq(farmerProfilesTable.userId, req.user.id));
+    res.json({ galleryImages: updated });
+  } else if (role === "restaurant") {
+    const [profile] = await db.select().from(restaurantProfilesTable).where(eq(restaurantProfilesTable.userId, req.user.id));
+    if (!profile) { res.status(404).json({ error: "Profile not found" }); return; }
+    const current = (profile.galleryImages as string[]) ?? [];
+    if (current.length >= MAX_GALLERY) { res.status(400).json({ error: "Gallery limit reached" }); return; }
+    const updated = [...current, imageUrl];
+    await db.update(restaurantProfilesTable).set({ galleryImages: updated, updatedAt: new Date() }).where(eq(restaurantProfilesTable.userId, req.user.id));
+    res.json({ galleryImages: updated });
+  } else {
+    res.status(403).json({ error: "Only farmers and restaurants can manage gallery" });
+  }
+});
+
+// ── DELETE /profiles/gallery — remove an image from the current user's gallery ─
+router.delete("/profiles/gallery", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated() || !req.user) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const { imageUrl } = req.body as { imageUrl?: string };
+  if (!imageUrl || typeof imageUrl !== "string") {
+    res.status(400).json({ error: "imageUrl required" });
+    return;
+  }
+  const role = req.user.role;
+  if (role === "farmer") {
+    const [profile] = await db.select().from(farmerProfilesTable).where(eq(farmerProfilesTable.userId, req.user.id));
+    if (!profile) { res.status(404).json({ error: "Profile not found" }); return; }
+    const updated = ((profile.galleryImages as string[]) ?? []).filter(u => u !== imageUrl);
+    await db.update(farmerProfilesTable).set({ galleryImages: updated, updatedAt: new Date() }).where(eq(farmerProfilesTable.userId, req.user.id));
+    res.json({ galleryImages: updated });
+  } else if (role === "restaurant") {
+    const [profile] = await db.select().from(restaurantProfilesTable).where(eq(restaurantProfilesTable.userId, req.user.id));
+    if (!profile) { res.status(404).json({ error: "Profile not found" }); return; }
+    const updated = ((profile.galleryImages as string[]) ?? []).filter(u => u !== imageUrl);
+    await db.update(restaurantProfilesTable).set({ galleryImages: updated, updatedAt: new Date() }).where(eq(restaurantProfilesTable.userId, req.user.id));
+    res.json({ galleryImages: updated });
+  } else {
+    res.status(403).json({ error: "Only farmers and restaurants can manage gallery" });
+  }
 });
 
 router.post("/profiles/restaurant", async (req: Request, res: Response) => {

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useCallback, useEffect } from "react";
 import { useLocation } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Card, Button } from "@/components/ui/design-system";
@@ -9,12 +9,12 @@ import {
   useGetVerificationStatus,
   useGetFarmerProfile,
   useGetRestaurantProfile,
+  useGetUserReviews,
 } from "@workspace/api-client-react";
 import { useUpload } from "@workspace/object-storage-web";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { User, ShieldCheck, ShieldAlert, Mail, Edit3, CheckCircle2, PlusCircle, Star, MessageSquare, Camera, Loader2 } from "lucide-react";
-import { useGetUserReviews } from "@workspace/api-client-react";
+import { User, ShieldCheck, ShieldAlert, Mail, Edit3, CheckCircle2, PlusCircle, Star, MessageSquare, Camera, Loader2, Images, Plus, X, ZoomIn } from "lucide-react";
 
 export default function Profile() {
   const { userProfile, isLoading: isAuthLoading } = useAuthGuard(true);
@@ -57,6 +57,68 @@ export default function Profile() {
     photoUpload.uploadFile(file);
   };
 
+  // ── Gallery ────────────────────────────────────────────────────────────────
+  const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [galleryReady, setGalleryReady] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+
+  const galleryUpload = useUpload({
+    onSuccess: async (response) => {
+      const imageUrl = `${base}/api/storage${response.objectPath}`;
+      try {
+        const r = await fetch(`${base}/api/profiles/gallery`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ imageUrl }),
+        });
+        if (r.ok) {
+          const data = await r.json();
+          setGalleryImages(data.galleryImages ?? []);
+          queryClient.invalidateQueries({ queryKey: ["profiles", "farmer"] });
+          queryClient.invalidateQueries({ queryKey: ["profiles", "restaurant"] });
+          toast({ title: "ფოტო დაემატა გალერეაში" });
+        } else {
+          const err = await r.json();
+          toast({ title: err.error ?? "შეცდომა", variant: "destructive" });
+        }
+      } catch {
+        toast({ title: "შეცდომა", variant: "destructive" });
+      } finally {
+        setUploadingGallery(false);
+        if (galleryInputRef.current) galleryInputRef.current.value = "";
+      }
+    },
+  });
+
+  const handleGalleryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingGallery(true);
+    galleryUpload.uploadFile(file);
+  };
+
+  const handleGalleryDelete = useCallback(async (imageUrl: string) => {
+    try {
+      const r = await fetch(`${base}/api/profiles/gallery`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ imageUrl }),
+      });
+      if (r.ok) {
+        const data = await r.json();
+        setGalleryImages(data.galleryImages ?? []);
+        queryClient.invalidateQueries({ queryKey: ["profiles", "farmer"] });
+        queryClient.invalidateQueries({ queryKey: ["profiles", "restaurant"] });
+      }
+    } catch {
+      toast({ title: "შეცდომა", variant: "destructive" });
+    }
+  }, [base, queryClient, toast]);
+
   const isFarmer = userProfile?.role === "farmer";
   const isRestaurant = userProfile?.role === "restaurant";
 
@@ -70,6 +132,18 @@ export default function Profile() {
   const { data: reviewsData } = useGetUserReviews(userProfile?.id ?? "", {
     query: { enabled: !!userProfile?.id },
   });
+
+  // Sync gallery images from fetched profile once ready
+  useEffect(() => {
+    if (galleryReady) return;
+    const raw = isFarmer
+      ? (farmerProfile as unknown as { galleryImages?: string[] })?.galleryImages
+      : (restaurantProfile as unknown as { galleryImages?: string[] })?.galleryImages;
+    if (raw !== undefined) {
+      setGalleryImages(raw ?? []);
+      setGalleryReady(true);
+    }
+  }, [farmerProfile, restaurantProfile, isFarmer, galleryReady]);
 
   const isLoading = isAuthLoading || isVerifLoading || (isFarmer && isFarmerLoading) || (isRestaurant && isRestaurantLoading);
 
@@ -320,6 +394,65 @@ export default function Profile() {
             </Card>
           )}
 
+          {/* Photo Gallery */}
+          {hasProfile && (
+            <Card className="p-6">
+              <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <Images className="w-5 h-5 text-primary" />
+                  <h3 className="font-bold text-lg">ფოტო გალერეა</h3>
+                  <span className="text-sm text-muted-foreground">({galleryImages.length}/12)</span>
+                </div>
+                {galleryImages.length < 12 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => galleryInputRef.current?.click()}
+                    disabled={uploadingGallery}
+                    className="flex items-center gap-1.5"
+                  >
+                    {uploadingGallery ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                    ფოტოს დამატება
+                  </Button>
+                )}
+                <input ref={galleryInputRef} type="file" accept="image/*" className="hidden" onChange={handleGalleryChange} />
+              </div>
+              {galleryImages.length === 0 && !uploadingGallery ? (
+                <div className="flex flex-col items-center py-10 gap-3 text-center">
+                  <Images className="w-12 h-12 text-muted-foreground/20" />
+                  <p className="text-sm text-muted-foreground">გალერეა ცარიელია. დაამატეთ ფოტოები.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                  {galleryImages.map((url, i) => (
+                    <div key={url + i} className="relative group aspect-square rounded-lg overflow-hidden bg-muted">
+                      <img src={url} alt={`gallery-${i}`} className="w-full h-full object-cover" />
+                      <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                        <button
+                          onClick={() => setLightboxUrl(url)}
+                          className="p-1.5 bg-white/20 rounded-full hover:bg-white/40 transition-colors"
+                        >
+                          <ZoomIn className="w-4 h-4 text-white" />
+                        </button>
+                        <button
+                          onClick={() => handleGalleryDelete(url)}
+                          className="p-1.5 bg-red-500/80 rounded-full hover:bg-red-600/80 transition-colors"
+                        >
+                          <X className="w-4 h-4 text-white" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {uploadingGallery && (
+                    <div className="aspect-square rounded-lg bg-muted flex items-center justify-center">
+                      <Loader2 className="w-6 h-6 text-muted-foreground animate-spin" />
+                    </div>
+                  )}
+                </div>
+              )}
+            </Card>
+          )}
+
           {/* Empty state — no profile yet */}
           {!hasProfile && (
             <Card className="p-8 text-center border-dashed border-2">
@@ -392,6 +525,24 @@ export default function Profile() {
           </Card>
         </div>
       </PageTransition>
+
+      {/* Lightbox */}
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button className="absolute top-4 right-4 text-white p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors">
+            <X className="w-6 h-6" />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt="preview"
+            className="max-w-full max-h-full rounded-lg shadow-2xl object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
     </AppLayout>
   );
 }
