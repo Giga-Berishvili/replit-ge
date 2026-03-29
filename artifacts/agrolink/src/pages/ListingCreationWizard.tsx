@@ -55,6 +55,12 @@ const schema = z.object({
   municipality: z.string().optional(),
   deliveryType: z.enum(["none", "local_only", "selected_regions", "anywhere"]).default("none"),
   deliveryRegions: z.array(z.string()).optional(),
+  deliveryRateMode: z.enum(["free", "paid"]).default("free"),
+  deliveryRates: z.array(z.object({
+    regionId: z.string(),
+    regionName: z.string(),
+    price: z.number().min(0),
+  })).optional(),
   pricePerUnit: z.coerce.number().positive("ფასი უნდა იყოს დადებითი").optional(),
   unitType: z.string().min(1, "ერთეული სავალდებულოა").default("კგ"),
   minOrderQty: z.coerce.number().positive().optional(),
@@ -273,6 +279,8 @@ export default function ListingCreationWizard() {
       priceNegotiable: false,
       unitType: "კგ",
       deliveryRegions: [],
+      deliveryRateMode: "free",
+      deliveryRates: [],
     },
   });
 
@@ -287,6 +295,8 @@ export default function ListingCreationWizard() {
       municipality: existingListing.municipality ?? undefined,
       deliveryType: (existingListing.deliveryType as FormData["deliveryType"]) ?? "none",
       deliveryRegions: (existingListing.deliveryRegions as string[]) ?? [],
+      deliveryRateMode: (existingListing.deliveryRateMode as FormData["deliveryRateMode"]) ?? "free",
+      deliveryRates: (existingListing.deliveryRates as FormData["deliveryRates"]) ?? [],
       pricePerUnit: existingListing.pricePerUnit ? Number(existingListing.pricePerUnit) : undefined,
       unitType: existingListing.unitType ?? "კგ",
       minOrderQty: existingListing.minOrderQty ? Number(existingListing.minOrderQty) : undefined,
@@ -344,6 +354,8 @@ export default function ListingCreationWizard() {
       municipality: vals.municipality,
       deliveryType: vals.deliveryType,
       deliveryRegions: vals.deliveryRegions,
+      deliveryRateMode: vals.deliveryRateMode,
+      deliveryRates: vals.deliveryRates,
       pricePerUnit: vals.pricePerUnit,
       unitType: vals.unitType,
       minOrderQty: vals.minOrderQty,
@@ -718,27 +730,37 @@ export default function ListingCreationWizard() {
             </div>
           )}
 
-          {/* Step 7: Delivery Zones */}
+          {/* Step 7: Delivery Zones + Pricing */}
           {step === 7 && (
             <div className="space-y-6">
               <div>
-                <h2 className="text-xl font-bold mb-1">მიწოდების ზონები</h2>
-                <p className="text-muted-foreground text-sm">რომელ რეგიონებში მიაქვთ პროდუქტი?</p>
+                <h2 className="text-xl font-bold mb-1">მიწოდება და ტარიფი</h2>
+                <p className="text-muted-foreground text-sm">ზონები და ტრანსპორტირების ღირებულება</p>
               </div>
+
+              {/* Zone selection */}
               {(watchedDeliveryType === "anywhere") ? (
-                <div className="bg-green-50 border border-green-200 rounded-xl p-5 flex items-center gap-3">
+                <div className="bg-green-50 border border-green-200 dark:bg-green-950/30 dark:border-green-800 rounded-xl p-5 flex items-center gap-3">
                   <CheckCircle2 className="w-6 h-6 text-green-600 shrink-0" />
                   <div>
-                    <p className="font-semibold text-green-800">მთელი საქართველო</p>
-                    <p className="text-sm text-green-700">თქვენ შეარჩიეთ ეროვნული მიწოდება — ამ ნაბიჯის გამოტოვება შეიძლება.</p>
+                    <p className="font-semibold text-green-800 dark:text-green-400">მთელი საქართველო</p>
+                    <p className="text-sm text-green-700 dark:text-green-500">ეროვნული მიწოდება — ყველა რეგიონში მიაქვს.</p>
                   </div>
                 </div>
-              ) : (watchedDeliveryType === "none" || watchedDeliveryType === "local_only") ? (
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 flex items-center gap-3">
+              ) : (watchedDeliveryType === "none") ? (
+                <div className="bg-muted/60 rounded-xl p-5 flex items-center gap-3">
+                  <MapPin className="w-6 h-6 text-muted-foreground shrink-0" />
+                  <div>
+                    <p className="font-semibold">მიტანა არ შეიძლება</p>
+                    <p className="text-sm text-muted-foreground">მყიდველი თავად ჩამოდის.</p>
+                  </div>
+                </div>
+              ) : (watchedDeliveryType === "local_only") ? (
+                <div className="bg-blue-50 border border-blue-200 dark:bg-blue-950/30 dark:border-blue-800 rounded-xl p-5 flex items-center gap-3">
                   <MapPin className="w-6 h-6 text-blue-600 shrink-0" />
                   <div>
-                    <p className="font-semibold text-blue-800">{watchedDeliveryType === "none" ? "მიტანა არ შეიძლება" : "ადგილობრივი მიტანა"}</p>
-                    <p className="text-sm text-blue-700">ამ ვარიანტისთვის ზონების დამატება საჭირო არ არის.</p>
+                    <p className="font-semibold text-blue-800 dark:text-blue-400">ადგილობრივი მიტანა</p>
+                    <p className="text-sm text-blue-700 dark:text-blue-500">მუნიციპალიტეტის ფარგლებში.</p>
                   </div>
                 </div>
               ) : (
@@ -746,17 +768,24 @@ export default function ListingCreationWizard() {
                   <label className="text-sm font-semibold mb-3 block">შეარჩიეთ მიწოდების რეგიონები</label>
                   <div className="flex flex-wrap gap-2">
                     {regions?.regions.map(r => {
-                      const selected = (form.watch("deliveryRegions") || []).includes(r.id);
+                      const selectedRegions = form.watch("deliveryRegions") || [];
+                      const isSelected = selectedRegions.includes(r.id);
                       return (
                         <button
                           key={r.id}
                           type="button"
                           onClick={() => {
                             const curr = form.watch("deliveryRegions") || [];
-                            form.setValue("deliveryRegions", selected ? curr.filter(id => id !== r.id) : [...curr, r.id]);
+                            const next = isSelected ? curr.filter(id => id !== r.id) : [...curr, r.id];
+                            form.setValue("deliveryRegions", next);
+                            // Also remove rates for deselected regions
+                            if (isSelected) {
+                              const rates = form.watch("deliveryRates") || [];
+                              form.setValue("deliveryRates", rates.filter(rate => rate.regionId !== r.id));
+                            }
                           }}
                           className={`px-3 py-1.5 rounded-lg border text-sm font-medium transition-all ${
-                            selected ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary/40"
+                            isSelected ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary/40"
                           }`}
                         >
                           {r.nameKa}
@@ -767,6 +796,93 @@ export default function ListingCreationWizard() {
                   {(form.watch("deliveryRegions") || []).length === 0 && (
                     <p className="text-sm text-muted-foreground mt-3">შეარჩიეთ სულ მცირე ერთი რეგიონი.</p>
                   )}
+                </div>
+              )}
+
+              {/* Delivery pricing — only when delivery is possible */}
+              {watchedDeliveryType !== "none" && (
+                <div className="space-y-4 pt-2 border-t border-border/60">
+                  <div>
+                    <label className="text-sm font-semibold mb-3 block flex items-center gap-2">
+                      <Truck className="w-4 h-4 text-primary" />
+                      ტრანსპორტირების ტარიფი
+                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                      {(["free", "paid"] as const).map(mode => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => {
+                            form.setValue("deliveryRateMode", mode);
+                            if (mode === "free") form.setValue("deliveryRates", []);
+                          }}
+                          className={`p-4 rounded-xl border-2 text-left transition-all ${
+                            form.watch("deliveryRateMode") === mode
+                              ? "border-primary bg-primary/5"
+                              : "border-border hover:border-primary/40"
+                          }`}
+                        >
+                          <div className="text-lg mb-1">{mode === "free" ? "🆓" : "₾"}</div>
+                          <div className="font-semibold text-sm">{mode === "free" ? "უფასო მიტანა" : "ფასიანი მიტანა"}</div>
+                          <div className="text-xs text-muted-foreground mt-0.5">
+                            {mode === "free" ? "ტრანსპორტირება ჩართულია ფასში" : "ტარიფი რეგიონის მიხედვით"}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Per-region price inputs when paid */}
+                  {form.watch("deliveryRateMode") === "paid" && (() => {
+                    const allRegions = regions?.regions ?? [];
+                    const selectedRegionIds = form.watch("deliveryRegions") || [];
+                    // Show only selected regions for "selected_regions", all for "anywhere"/"local_only"
+                    const targetRegions = watchedDeliveryType === "selected_regions"
+                      ? allRegions.filter(r => selectedRegionIds.includes(r.id))
+                      : watchedDeliveryType === "local_only"
+                        ? allRegions.filter(r => r.id === form.watch("regionId"))
+                        : allRegions;
+
+                    const rates = form.watch("deliveryRates") || [];
+                    const getRate = (regionId: string) => rates.find(r => r.regionId === regionId)?.price ?? "";
+                    const setRate = (regionId: string, regionName: string, price: number) => {
+                      const current = form.watch("deliveryRates") || [];
+                      const withoutThis = current.filter(r => r.regionId !== regionId);
+                      form.setValue("deliveryRates", price > 0 ? [...withoutThis, { regionId, regionName, price }] : withoutThis);
+                    };
+
+                    if (targetRegions.length === 0) {
+                      return (
+                        <p className="text-sm text-muted-foreground">ჯერ შეარჩიეთ მიწოდების ზონები.</p>
+                      );
+                    }
+
+                    return (
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium text-muted-foreground">ტარიფი რეგიონის მიხედვით (₾)</label>
+                        <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                          {targetRegions.map(r => (
+                            <div key={r.id} className="flex items-center gap-3">
+                              <span className="flex-1 text-sm font-medium min-w-0 truncate">{r.nameKa}</span>
+                              <div className="relative w-28 shrink-0">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">₾</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.5"
+                                  placeholder="0"
+                                  value={getRate(r.id)}
+                                  onChange={e => setRate(r.id, r.nameKa, parseFloat(e.target.value) || 0)}
+                                  className="w-full border border-border rounded-lg pl-7 pr-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <p className="text-xs text-muted-foreground">0₾ ნიშნავს, რომ ის კონკრეტული ტარიფი მოლაპარაკებით განისაზღვრება.</p>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </div>
@@ -1240,7 +1356,12 @@ export default function ListingCreationWizard() {
                     : "–"
                 } />
                 <PreviewRow label="მიწოდება" value={
-                  DELIVERY_OPTIONS.find(d => d.value === form.watch("deliveryType"))?.label || "–"
+                  (() => {
+                    const type = DELIVERY_OPTIONS.find(d => d.value === form.watch("deliveryType"))?.label || "–";
+                    const rateMode = form.watch("deliveryRateMode");
+                    if (form.watch("deliveryType") === "none") return type;
+                    return `${type} · ${rateMode === "free" ? "უფასო" : "ფასიანი"}`;
+                  })()
                 } />
                 <PreviewRow label="სიხშირე" value={
                   SUPPLY_OPTIONS.find(s => s.value === form.watch("supplyFrequency"))?.label || "–"

@@ -48,6 +48,8 @@ artifacts-monorepo/
 - **Role-based access** — Farmer, Restaurant/Business, Admin
 - **Farmer onboarding** — Profile setup wizard with photo upload
 - **Restaurant onboarding** — Business profile setup
+- **Delivery pricing** — Farmers can set free or paid delivery per listing; paid option supports per-region tariffs (₾ per region); displayed on listing detail page
+- **Photo gallery** — Farmers and restaurants can upload/delete up to 12 gallery photos; shown on own profile + public profile with lightbox
 - **Listings** — Product listings with categories, regions, media; real-time filters (search, region, price, sort)
 - **Marketplace** — Browse and filter listings with real-time search
 - **Listing wizard** — 15-step creation wizard; supports edit mode (pre-populates from existing listing)

@@ -22,6 +22,10 @@ export const listingsTable = pgTable("listings", {
     enum: ["anywhere", "none", "selected_regions", "local_only"],
   }).notNull().default("none"),
   deliveryRegions: jsonb("delivery_regions").$type<string[]>().default([]),
+  deliveryRateMode: varchar("delivery_rate_mode", {
+    enum: ["free", "paid"],
+  }).default("free"),
+  deliveryRates: jsonb("delivery_rates").$type<{ regionId: string; regionName: string; price: number }[]>().default([]),
   pricePerUnit: numeric("price_per_unit", { precision: 10, scale: 2 }),
   unitType: varchar("unit_type", { length: 30 }),
   minOrderQty: numeric("min_order_qty", { precision: 10, scale: 2 }),

@@ -406,6 +406,49 @@ export default function ListingDetail() {
               </Card>
             )}
 
+            {/* Delivery Rates */}
+            {listing.deliveryType && listing.deliveryType !== "none" && (() => {
+              const rateMode = (listing as Record<string, unknown>).deliveryRateMode as string | undefined;
+              const rates = (listing as Record<string, unknown>).deliveryRates as { regionId: string; regionName: string; price: number }[] | undefined;
+              const DELIVERY_TYPE_LABELS: Record<string, string> = {
+                anywhere: "მთელ საქართველოში",
+                local_only: "ადგილობრივი",
+                selected_regions: "შერჩეულ რეგიონებში",
+              };
+              return (
+                <Card className="p-5">
+                  <h4 className="font-semibold mb-3 flex items-center gap-2">
+                    <Truck className="w-4 h-4 text-primary" /> ტრანსპორტირება
+                  </h4>
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="text-muted-foreground">ზონა:</span>
+                      <span className="font-medium">{DELIVERY_TYPE_LABELS[listing.deliveryType] || listing.deliveryType}</span>
+                    </div>
+                    {rateMode === "free" ? (
+                      <div className="flex items-center gap-2 text-sm bg-green-50 dark:bg-green-950/30 rounded-lg px-3 py-2">
+                        <span className="text-green-700 dark:text-green-400 font-semibold">✓ უფასო ტრანსპორტირება</span>
+                      </div>
+                    ) : rateMode === "paid" && rates && rates.length > 0 ? (
+                      <div>
+                        <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2 font-medium">ტარიფი რეგიონის მიხედვით</p>
+                        <div className="space-y-1.5">
+                          {rates.map(r => (
+                            <div key={r.regionId} className="flex items-center justify-between text-sm">
+                              <span className="text-foreground/80">{r.regionName}</span>
+                              <span className="font-semibold text-primary">
+                                {r.price > 0 ? `₾${r.price}` : "შეთანხმებით"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                </Card>
+              );
+            })()}
+
             {/* Documents */}
             {listing.documents && listing.documents.length > 0 && (
               <Card className="p-5">

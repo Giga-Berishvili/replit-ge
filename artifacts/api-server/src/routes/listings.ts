@@ -148,6 +148,8 @@ router.post("/listings", requireRole("farmer"), async (req: Request, res: Respon
     supplyNotes: orNull(d.supplyNotes),
     productionNotes: orNull(d.productionNotes),
     deliveryRegions: d.deliveryRegions,
+    deliveryRateMode: (d.deliveryRateMode as InsertListing["deliveryRateMode"]) ?? "free",
+    deliveryRates: d.deliveryRates ?? [],
     ...castListingEnums(d as Record<string, unknown>),
     status: "draft",
   }).returning();
@@ -229,6 +231,8 @@ async function buildListingDetail(listingId: string, userId?: string) {
     priceNegotiable: listing.priceNegotiable ?? false,
     deliveryType: listing.deliveryType,
     deliveryRegions: (listing.deliveryRegions as string[]) ?? [],
+    deliveryRateMode: listing.deliveryRateMode ?? "free",
+    deliveryRates: (listing.deliveryRates as { regionId: string; regionName: string; price: number }[]) ?? [],
     supplyFrequency: listing.supplyFrequency ?? null,
     supplyQtyPerPeriod: listing.supplyQtyPerPeriod?.toString() ?? null,
     supplyNotes: listing.supplyNotes ?? null,
@@ -456,6 +460,8 @@ router.patch("/listings/:listingId/draft", requireRole("farmer"), async (req: Re
   if (upd.productionNotes !== undefined) updateSet.productionNotes = upd.productionNotes;
   if (upd.deliveryRegions !== undefined) updateSet.deliveryRegions = upd.deliveryRegions;
   if (upd.deliveryType !== undefined) updateSet.deliveryType = upd.deliveryType as InsertListing["deliveryType"];
+  if (upd.deliveryRateMode !== undefined) updateSet.deliveryRateMode = upd.deliveryRateMode as InsertListing["deliveryRateMode"];
+  if (upd.deliveryRates !== undefined) updateSet.deliveryRates = upd.deliveryRates;
   if (upd.supplyFrequency !== undefined) updateSet.supplyFrequency = upd.supplyFrequency as InsertListing["supplyFrequency"];
   if (upd.productionType !== undefined) updateSet.productionType = upd.productionType as InsertListing["productionType"];
   if (upd.feedType !== undefined) updateSet.feedType = upd.feedType as InsertListing["feedType"];
