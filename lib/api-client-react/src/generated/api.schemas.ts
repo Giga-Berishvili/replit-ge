@@ -690,6 +690,7 @@ export type HandleBrowserLoginCallbackParams = {
 export type ListListingsParams = {
   search?: string;
   categoryId?: string;
+  productId?: string;
   regionId?: string;
   verifiedOnly?: boolean;
   deliveryAvailable?: boolean;

@@ -336,6 +336,7 @@ export const ListProductsByCategoryResponse = zod.object({
 export const ListListingsQueryParams = zod.object({
   search: zod.coerce.string().optional(),
   categoryId: zod.coerce.string().optional(),
+  productId: zod.coerce.string().optional(),
   regionId: zod.coerce.string().optional(),
   verifiedOnly: zod.coerce.boolean().optional(),
   deliveryAvailable: zod.coerce.boolean().optional(),

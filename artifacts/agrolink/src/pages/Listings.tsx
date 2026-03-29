@@ -3,15 +3,21 @@ import { useLocation, useSearch } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageTransition, Input, Button, Card } from "@/components/ui/design-system";
 import { ListingCard } from "@/components/shared/ListingCard";
-import { useListListings, useListCategories, useListRegions, useGetCurrentUser, useGetSavedItems } from "@workspace/api-client-react";
+import {
+  useListListings, useListCategories, useListRegions,
+  useGetCurrentUser, useGetSavedItems, useListProductsByCategory,
+} from "@workspace/api-client-react";
 import { useAuth } from "@workspace/replit-auth-web";
-import { Search, Filter, SlidersHorizontal, X, ChevronDown, CheckCircle2 } from "lucide-react";
+import {
+  Search, Filter, SlidersHorizontal, X, ChevronDown, CheckCircle2, ChevronRight,
+} from "lucide-react";
 
 function parseFilters(search: string) {
   const p = new URLSearchParams(search);
   return {
     q: p.get("q") || "",
     categoryId: p.get("category") || "",
+    productId: p.get("product") || "",
     regionId: p.get("region") || "",
     verifiedOnly: p.get("verified") === "1",
     deliveryAvailable: p.get("delivery") === "1",
@@ -26,6 +32,7 @@ function buildSearch(filters: ReturnType<typeof parseFilters>) {
   const p = new URLSearchParams();
   if (filters.q) p.set("q", filters.q);
   if (filters.categoryId) p.set("category", filters.categoryId);
+  if (filters.productId) p.set("product", filters.productId);
   if (filters.regionId) p.set("region", filters.regionId);
   if (filters.verifiedOnly) p.set("verified", "1");
   if (filters.deliveryAvailable) p.set("delivery", "1");
@@ -48,6 +55,7 @@ interface FilterPanelProps {
   setFilter: (patch: Partial<ReturnType<typeof parseFilters>>) => void;
   clearAll: () => void;
   categories: { id: string; nameKa: string; icon?: string | null }[];
+  subcategories: { id: string; nameKa: string }[];
   regions: { id: string; nameKa: string }[];
   priceMinInput: string;
   priceMaxInput: string;
@@ -57,17 +65,27 @@ interface FilterPanelProps {
 }
 
 function FilterContent({
-  filters, setFilter, clearAll, categories, regions,
+  filters, setFilter, clearAll,
+  categories, subcategories, regions,
   priceMinInput, priceMaxInput, setPriceMinInput, setPriceMaxInput, applyPriceRange,
 }: FilterPanelProps) {
+  const [expandedCat, setExpandedCat] = useState<string | null>(filters.categoryId || null);
+
+  useEffect(() => {
+    if (filters.categoryId) setExpandedCat(filters.categoryId);
+    else setExpandedCat(null);
+  }, [filters.categoryId]);
+
   const activeFilterCount = [
-    filters.categoryId, filters.regionId,
+    filters.categoryId, filters.productId, filters.regionId,
     filters.verifiedOnly, filters.deliveryAvailable, filters.recurringSupply,
     filters.priceMin != null, filters.priceMax != null,
   ].filter(Boolean).length;
 
+  const selectedCat = categories.find(c => c.id === filters.categoryId);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex items-center justify-between border-b border-border pb-4">
         <div className="flex items-center gap-2 font-bold text-lg">
           <Filter className="w-5 h-5 text-primary" /> ფილტრები
@@ -79,33 +97,101 @@ function FilterContent({
         )}
       </div>
 
-      {/* Category */}
+      {/* Category + Subcategory */}
       <div>
         <h4 className="font-semibold mb-3 text-sm">კატეგორია</h4>
-        <div className="space-y-1">
+        <div className="space-y-0.5">
           <button
-            onClick={() => setFilter({ categoryId: "" })}
+            onClick={() => setFilter({ categoryId: "", productId: "" })}
             className={`block w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
               !filters.categoryId ? "bg-primary text-primary-foreground" : "hover:bg-muted"
             }`}
           >
             ყველა კატეგორია
           </button>
-          {categories.map(cat => (
-            <button
-              key={cat.id}
-              onClick={() => setFilter({ categoryId: cat.id })}
-              className={`flex items-center gap-2 w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                filters.categoryId === cat.id
-                  ? "bg-primary text-primary-foreground"
-                  : "hover:bg-muted text-foreground"
-              }`}
-            >
-              <span>{cat.icon}</span>
-              <span>{cat.nameKa}</span>
-            </button>
-          ))}
+
+          {categories.map(cat => {
+            const isSelected = filters.categoryId === cat.id;
+            const isExpanded = expandedCat === cat.id;
+
+            return (
+              <div key={cat.id}>
+                {/* Category row */}
+                <button
+                  onClick={() => {
+                    if (isSelected) {
+                      setExpandedCat(isExpanded ? null : cat.id);
+                    } else {
+                      setFilter({ categoryId: cat.id, productId: "" });
+                      setExpandedCat(cat.id);
+                    }
+                  }}
+                  className={`flex items-center gap-2 w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    isSelected
+                      ? "bg-primary/10 text-primary"
+                      : "hover:bg-muted text-foreground"
+                  }`}
+                >
+                  <span className="text-base shrink-0">{cat.icon}</span>
+                  <span className="flex-1">{cat.nameKa}</span>
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 shrink-0 text-muted-foreground transition-transform ${
+                      isExpanded ? "rotate-90" : ""
+                    }`}
+                  />
+                </button>
+
+                {/* Subcategory list — shown when expanded */}
+                {isExpanded && subcategories.length > 0 && (
+                  <div className="ml-4 mt-0.5 space-y-0.5 border-l-2 border-primary/20 pl-3">
+                    <button
+                      onClick={() => setFilter({ productId: "" })}
+                      className={`block w-full text-left px-2 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                        !filters.productId
+                          ? "bg-primary text-primary-foreground"
+                          : "hover:bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      ყველა {cat.nameKa}
+                    </button>
+                    {subcategories.map(sub => (
+                      <button
+                        key={sub.id}
+                        onClick={() => setFilter({ productId: sub.id })}
+                        className={`block w-full text-left px-2 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                          filters.productId === sub.id
+                            ? "bg-primary text-primary-foreground"
+                            : "hover:bg-muted text-foreground"
+                        }`}
+                      >
+                        {sub.nameKa}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {isExpanded && subcategories.length === 0 && (
+                  <div className="ml-7 mt-0.5 pb-1">
+                    <p className="text-xs text-muted-foreground px-2">ქვეკატეგორია არ არის</p>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
+
+        {/* Active subcategory summary */}
+        {selectedCat && filters.productId && (
+          <div className="mt-2 px-3 py-1.5 bg-primary/5 rounded-lg flex items-center justify-between">
+            <span className="text-xs text-primary font-medium">
+              {selectedCat.icon} {selectedCat.nameKa} →{" "}
+              {subcategories.find(s => s.id === filters.productId)?.nameKa || filters.productId}
+            </span>
+            <button onClick={() => setFilter({ productId: "" })} className="text-primary hover:text-primary/70">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Region */}
@@ -238,6 +324,7 @@ export default function Listings() {
   const { data: pageData, isLoading } = useListListings({
     search: filters.q || undefined,
     categoryId: filters.categoryId || undefined,
+    productId: filters.productId || undefined,
     regionId: filters.regionId || undefined,
     verifiedOnly: filters.verifiedOnly || undefined,
     deliveryAvailable: filters.deliveryAvailable || undefined,
@@ -250,6 +337,10 @@ export default function Listings() {
 
   const { data: categories } = useListCategories();
   const { data: regions } = useListRegions();
+  const { data: productsData } = useListProductsByCategory(filters.categoryId, {
+    query: { enabled: !!filters.categoryId },
+  });
+
   const { user } = useAuth();
   const { data: currentUser } = useGetCurrentUser({ query: { enabled: !!user } });
   const isRestaurant = currentUser?.role === "restaurant";
@@ -276,7 +367,7 @@ export default function Listings() {
     });
 
   const activeFilterCount = [
-    filters.categoryId, filters.regionId,
+    filters.categoryId, filters.productId, filters.regionId,
     filters.verifiedOnly, filters.deliveryAvailable, filters.recurringSupply,
     filters.priceMin != null, filters.priceMax != null,
   ].filter(Boolean).length;
@@ -290,13 +381,19 @@ export default function Listings() {
 
   const catList = categories?.categories ?? [];
   const regionList = regions?.regions ?? [];
+  const subcategoryList = productsData?.products ?? [];
 
   const filterProps: FilterPanelProps = {
     filters, setFilter, clearAll,
-    categories: catList, regions: regionList,
+    categories: catList,
+    subcategories: subcategoryList,
+    regions: regionList,
     priceMinInput, priceMaxInput,
     setPriceMinInput, setPriceMaxInput, applyPriceRange,
   };
+
+  const activeCat = catList.find(c => c.id === filters.categoryId);
+  const activeSub = subcategoryList.find(s => s.id === filters.productId);
 
   return (
     <AppLayout>
@@ -359,10 +456,16 @@ export default function Listings() {
         {/* Active filter chips */}
         {activeFilterCount > 0 && (
           <div className="flex flex-wrap gap-2 mb-6">
-            {filters.categoryId && (
+            {activeCat && !filters.productId && (
               <span className="inline-flex items-center gap-1.5 bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-medium">
-                {catList.find(c => c.id === filters.categoryId)?.nameKa || filters.categoryId}
-                <button onClick={() => setFilter({ categoryId: "" })}><X className="w-3 h-3" /></button>
+                {activeCat.icon} {activeCat.nameKa}
+                <button onClick={() => setFilter({ categoryId: "", productId: "" })}><X className="w-3 h-3" /></button>
+              </span>
+            )}
+            {activeCat && activeSub && (
+              <span className="inline-flex items-center gap-1.5 bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-medium">
+                {activeCat.icon} {activeCat.nameKa} → {activeSub.nameKa}
+                <button onClick={() => setFilter({ productId: "" })}><X className="w-3 h-3" /></button>
               </span>
             )}
             {filters.regionId && (
@@ -419,6 +522,12 @@ export default function Listings() {
             {!isLoading && (
               <p className="text-sm text-muted-foreground mb-5">
                 {sortedListings.length} განცხადება ნაპოვნია
+                {activeCat && (
+                  <span className="ml-1">
+                    · {activeCat.icon} {activeCat.nameKa}
+                    {activeSub && <span> → {activeSub.nameKa}</span>}
+                  </span>
+                )}
               </p>
             )}
 
@@ -453,18 +562,14 @@ export default function Listings() {
       {/* Mobile Bottom Sheet */}
       {showSheet && (
         <>
-          {/* Backdrop */}
           <div
             className="fixed inset-0 bg-black/40 z-40 lg:hidden"
             onClick={() => setShowSheet(false)}
           />
-          {/* Sheet */}
           <div className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-background rounded-t-3xl shadow-2xl border-t border-border max-h-[85vh] flex flex-col">
-            {/* Handle */}
             <div className="flex justify-center pt-3 pb-1 shrink-0">
               <div className="w-10 h-1 bg-muted-foreground/30 rounded-full" />
             </div>
-            {/* Header */}
             <div className="flex items-center justify-between px-6 pb-4 pt-2 shrink-0 border-b border-border">
               <h3 className="text-lg font-bold">ფილტრები</h3>
               <button
@@ -474,11 +579,9 @@ export default function Listings() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            {/* Scrollable content */}
             <div className="overflow-y-auto flex-1 px-6 py-4">
               <FilterContent {...filterProps} />
             </div>
-            {/* Footer */}
             <div className="px-6 py-4 shrink-0 border-t border-border">
               <Button
                 className="w-full"

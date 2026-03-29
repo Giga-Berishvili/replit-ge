@@ -79,11 +79,12 @@ router.get("/listings", async (req: Request, res: Response) => {
     return;
   }
 
-  const { search, categoryId, regionId, farmerId, verifiedOnly, deliveryAvailable, recurringSupply, minPrice, maxPrice, sort, page = 1, limit = 20 } = q.data;
+  const { search, categoryId, productId, regionId, farmerId, verifiedOnly, deliveryAvailable, recurringSupply, minPrice, maxPrice, sort, page = 1, limit = 20 } = q.data;
 
   let conditions = [eq(listingsTable.status, "published"), isNull(listingsTable.deletedAt)];
 
   if (categoryId) conditions.push(eq(listingsTable.categoryId, categoryId));
+  if (productId) conditions.push(eq(listingsTable.productId, productId));
   if (regionId) conditions.push(eq(listingsTable.regionId, regionId));
   if (farmerId) conditions.push(eq(listingsTable.farmerId, farmerId));
   if (deliveryAvailable) conditions.push(sql`${listingsTable.deliveryType} != 'none'`);
